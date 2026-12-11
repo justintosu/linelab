@@ -190,9 +190,48 @@ $("nbaSearch").addEventListener("input", renderTable);
 $("nbaDate").value = today();
 $("nbaDate").addEventListener("change", e => loadBoard(e.target.value));
 
+// ---------------- results: predicted vs final ----------------
+const etToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+const etYesterday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() - 864e5));
+const mark = v => (v == null ? `<td class="num muted">—</td>` : `<td class="num ${v ? "ok" : "bad"}">${v ? "✓" : "✕"}</td>`);
+async function loadResults(date, auto = false) {
+  let r;
+  try { r = await api(`/api/results?date=${date}`); } catch { $("resGames").innerHTML = `<tr><td colspan="8" class="muted small">Couldn't load results.</td></tr>`; return; }
+  // On first load, show today only once something has finished; otherwise yesterday.
+  if (auto && !r.games.some(g => g.status === "final") && !r.picks.some(p => p.status !== "pending")) {
+    const y = etYesterday(); $("resDate").value = y; return loadResults(y);
+  }
+  $("resGames").innerHTML = r.games.map(g => {
+    const pr = `${esc(g.away.abbr)} ${g.pred.awayScore} – ${g.pred.homeScore} ${esc(g.home.abbr)}<br><small>${esc(g.pred.homeWin >= 0.5 ? g.home.abbr : g.away.abbr)} ${pct(Math.max(g.pred.homeWin, 1 - g.pred.homeWin))} to win</small>`;
+    if (g.status !== "final") return `<tr><td>${esc(g.game)}</td><td class="num">${pr}</td><td class="num muted" colspan="6">Not final yet</td></tr>`;
+    const f = g.final;
+    return `<tr><td>${esc(g.game)}${g.line?.spread != null ? `<br><small>DK ${esc(g.home.abbr)} ${signed(g.line.spread)} · ${g.line.total ?? "—"}</small>` : ""}</td>
+      <td class="num">${pr}</td><td class="num"><b>${esc(g.away.abbr)} ${f.away} – ${f.home} ${esc(g.home.abbr)}</b><br><small>total ${f.total}</small></td>
+      ${mark(g.winnerRight)}<td class="num">${Math.abs(g.marginMiss)}</td><td class="num">${Math.abs(g.totalMiss)}</td>${mark(g.coverRight)}${mark(g.totalRight)}</tr>`;
+  }).join("") || `<tr><td colspan="8" class="muted small">No saved predictions for this date. Predictions are saved before each game starts.</td></tr>`;
+  $("resPicks").innerHTML = r.picks.map(p => {
+    const label = p.kind === "game" ? `${esc(p.player)} <small class="muted">${esc(p.game)}</small>` : `${esc(p.player)} <small class="muted">${p.side === "over" ? "Over" : "Under"} ${p.line}</small>`;
+    const res = p.status === "pending" ? `<td class="num muted">pending</td>` : p.status === "win" ? `<td class="num ok">✓ win</td>` : p.status === "loss" ? `<td class="num bad">✕ loss</td>` : `<td class="num muted">${esc(p.status)}</td>`;
+    const actual = p.kind === "game" ? (p.final ? esc(p.final.replace(p.game, "").trim()) : "—") : (p.actual ?? "—");
+    return `<tr><td>${label}</td><td>${esc(p.statLabel)}</td><td class="num">${pct(p.prob)}</td><td class="num">${p.projection ?? "—"}</td><td class="num">${actual}</td>${res}</tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted small">No picks for this date.</td></tr>`;
+  const fin = r.games.filter(g => g.status === "final"), done = r.picks.filter(p => p.status === "win" || p.status === "loss");
+  const w = done.filter(p => p.status === "win").length;
+  const avg = f => (fin.reduce((s, g) => s + Math.abs(f(g)), 0) / fin.length).toFixed(1);
+  $("resSummary").innerHTML = [
+    fin.length ? `<span class="pill-stat"><b>${fin.filter(g => g.winnerRight).length}/${fin.length}</b> winners right</span>` : "",
+    fin.length ? `<span class="pill-stat"><b>${avg(g => g.marginMiss)}</b> pts avg margin miss</span>` : "",
+    fin.length ? `<span class="pill-stat"><b>${avg(g => g.totalMiss)}</b> pts avg total miss</span>` : "",
+    done.length ? `<span class="pill-stat"><b>${w}–${done.length - w}</b> picks</span>` : "",
+  ].join("");
+}
+$("resDate").addEventListener("change", e => loadResults(e.target.value));
+
 // ---------------- boot ----------------
 // The chart, results and record keep their "nothing graded yet" text until real graded picks exist.
 document.querySelector(".chart-wrap").hidden = true;
+$("resDate").value = etToday();
+loadResults(etToday(), true);
 (async () => {
   const [, rec] = await Promise.all([loadBoard(today()), api("/api/record").catch(() => null)]);
   if (rec && rec.wins + rec.losses > 0) {

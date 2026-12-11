@@ -34,6 +34,7 @@
     </a>
     <nav class="nav" aria-label="Main">
       <a href="#nba">Tonight's board</a>
+      <a href="#results">Results</a>
       <a href="#record">Track record</a>
       <a href="#how">How it works</a>
     </nav>
@@ -107,6 +108,30 @@
           <tbody id="projBody"><tr><td colspan="7" class="muted small">Loading…</td></tr></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- Results: predicted vs final -->
+  <section class="wrap section reveal" id="results">
+    <div class="board-head">
+      <div>
+        <h2>Results: predicted vs final</h2>
+        <p class="muted" id="resSub">Every game's pregame prediction next to the final score, and every pick with its result. Fills in about 2 hours after tip-off.</p>
+      </div>
+      <div class="board-tools"><input type="date" id="resDate" class="input" aria-label="Results date" /></div>
+    </div>
+    <div class="res-summary" id="resSummary"></div>
+    <div class="card table-card">
+      <table class="proj-table res-table">
+        <thead><tr><th>Game</th><th class="num">Predicted</th><th class="num">Final</th><th class="num">Winner</th><th class="num">Margin miss</th><th class="num">Total miss</th><th class="num">vs spread</th><th class="num">vs total</th></tr></thead>
+        <tbody id="resGames"><tr><td colspan="8" class="muted small">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card table-card" style="margin-top:16px">
+      <table class="proj-table res-table">
+        <thead><tr><th>Pick</th><th>Type</th><th class="num">Chance</th><th class="num">Projected</th><th class="num">Actual</th><th class="num">Result</th></tr></thead>
+        <tbody id="resPicks"><tr><td colspan="6" class="muted small">Loading…</td></tr></tbody>
+      </table>
     </div>
   </section>
 

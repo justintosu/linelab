@@ -17,6 +17,7 @@ const ROUTES = {
   "lines": () => import("./_routes/lines.js"),
   "picks": () => import("./_routes/picks.js"),
   "record": () => import("./_routes/record.js"),
+  "results": () => import("./_routes/results.js"),
 };
 
 export default async function router(req, res) {
