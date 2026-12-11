@@ -305,15 +305,20 @@ async function loadEsResults(date, auto) {
     const pr = `${esc((favA ? a : b).acronym)} ${pct(Math.max(g.pred.winA, g.pred.winB))}<br><small>likeliest ${esc(g.pred.score || "—")}</small>`;
     if (g.status === "void") return `<tr><td>${esc(g.name)}</td><td class="num">${pr}</td><td class="num muted" colspan="2">Cancelled / forfeit</td></tr>`;
     if (g.status !== "final") return `<tr><td>${esc(g.name)}<br><small class="muted">${esc(g.league)} · ${matchTime(g.start)}</small></td><td class="num">${pr}</td><td class="num muted" colspan="2">Not final yet</td></tr>`;
-    return `<tr><td>${esc(g.name)}<br><small class="muted">${esc(g.league)}</small></td><td class="num">${pr}</td><td class="num"><b>${esc(a.acronym)} ${g.final.scores[0]} – ${g.final.scores[1]} ${esc(b.acronym)}</b></td>${mark(g.winnerRight)}</tr>`;
-  }).join("") || `<tr><td colspan="4" class="muted small">No saved predictions for this date. Predictions are saved before each match starts.</td></tr>`;
+    const bt = g.backtest ? ` <span class="bt-tag" title="Predicted from the ratings as they stood before this match, after the fact. Not a live pick.">backtest</span>` : "";
+    const wp = g.wouldPick ? `<br><small class="muted">would have picked ${esc(g.wouldPick.team)} ${pct(g.wouldPick.prob)} ${g.wouldPick.win ? "✓" : "✕"}</small>` : "";
+    return `<tr><td>${esc(g.name)}${bt}<br><small class="muted">${esc(g.league)} · ${esc((g.tier || "").toUpperCase())}</small></td><td class="num">${pr}${wp}</td><td class="num"><b>${esc(a.acronym)} ${g.final.scores[0]} – ${g.final.scores[1]} ${esc(b.acronym)}</b></td>${mark(g.winnerRight)}</tr>`;
+  }).join("") || `<tr><td colspan="4" class="muted small">${r.backtestDone || r.date >= "2026-12-11" ? "No matches with predictions on this date." : `Past days are still being filled in (backtest reached ${esc(r.backtestThrough || "—")}). Check back in a few minutes.`}</td></tr>`;
   $("resPicks").innerHTML = r.picks.map(p => {
     const res = p.status === "pending" ? `<td class="num muted">pending</td>` : p.status === "win" ? `<td class="num ok">✓ win</td>` : p.status === "loss" ? `<td class="num bad">✕ loss</td>` : `<td class="num muted">${esc(p.status)}</td>`;
     return `<tr><td>${esc(p.player)} <small class="muted">${esc(p.game)}</small></td><td>${esc(p.statLabel)}</td><td class="num">${pct(p.prob)}</td><td class="num">${esc(p.projection ?? "—")}</td><td class="num">${esc(p.final || "—")}</td>${res}</tr>`;
   }).join("") || `<tr><td colspan="6" class="muted small">No picks for this date.</td></tr>`;
   const fin = r.games.filter(g => g.status === "final"), done = r.picks.filter(p => p.status === "win" || p.status === "loss"), w = done.filter(p => p.status === "win").length;
+  const wp = fin.filter(g => g.wouldPick), wpw = wp.filter(g => g.wouldPick.win).length;
   $("resSummary").innerHTML = [
     fin.length ? `<span class="pill-stat"><b>${fin.filter(g => g.winnerRight).length}/${fin.length}</b> winners right</span>` : "",
+    wp.length ? `<span class="pill-stat"><b>${wpw}–${wp.length - wpw}</b> backtest picks</span>` : "",
+    fin.some(g => g.backtest) ? `<span class="pill-stat muted">Backtest rows: predicted from pre-match ratings after the fact; not in the record</span>` : "",
     done.length ? `<span class="pill-stat"><b>${w}–${done.length - w}</b> picks</span>` : "",
   ].join("");
 }

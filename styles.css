@@ -279,3 +279,4 @@ td.act-miss b { color: var(--loss); }
 .es-note { margin: 0 0 14px; max-width: 760px; }
 .tier-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); margin-left: 4px; }
 .live-dot { color: #ff5c7a; }
+.bt-tag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: rgba(255,190,80,.14); color: #f5c46b; margin-left: 4px; vertical-align: 1px; }
