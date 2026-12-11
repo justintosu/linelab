@@ -13,6 +13,8 @@
     "grade": "node scripts/cli.js grade",
     "lines": "node scripts/cli.js lines",
     "backtest": "node scripts/backtest.js",
-    "backtest:games": "node scripts/backtest-games.js"
+    "backtest:games": "node scripts/backtest-games.js",
+    "lab": "node scripts/lab/nightly.js",
+    "lab:install": "bash scripts/lab/install.sh"
   }
 }

@@ -162,6 +162,27 @@ Without an Odds API key you can add lines by hand on the admin page, or with
 **Docker** (for a home server or NAS): `docker compose up -d --build`, then open port 3080. Data is saved
 in `./data`, and the built-in scheduler runs the daily jobs.
 
+## Nightly lab (Mac mini)
+
+`scripts/lab/` keeps improving the models on an always-on Mac, without touching the live site:
+
+1. **Collect**: syncs NBA and NFL box scores (ESPN) and every esports match (PandaScore) into `~/LineLab-lab`.
+2. **Score**: reads the live record and latest results from the public API.
+3. **Re-tune**: every model (NBA and NFL team ratings, NBA and NFL player projections, the four esports
+   ratings) is run walk-forward over its history for a grid of settings. The best settings on older games
+   are then scored on recent games they weren't chosen on (last 4–6 weeks).
+4. **Report**: `~/LineLab-lab/reports/latest.md`. A change is proposed only if it's at least 0.5% better
+   and better in 95% of bootstrap resamples. Nothing is applied or deployed automatically.
+
+```bash
+npm run lab                 # run once now (about 3 minutes once data is downloaded)
+npm run lab:install         # run every night at 3:00 am (macOS LaunchAgent)
+bash scripts/lab/install.sh --uninstall
+```
+
+It uses its own local copy of the data, never the production database, and never spends Odds API credits.
+To try a new idea, add an experiment (or candidates) in `scripts/lab/experiments.js`.
+
 ## Limits
 
 - NBA and NFL regular season, plus four esports titles (team-level only). MLB and tennis are planned.
