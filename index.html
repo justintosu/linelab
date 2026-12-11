@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>LineLab — NBA and NFL projections, graded in public</title>
+<title>LineLab — NBA, NFL and esports projections, graded in public</title>
 <meta name="description" content="Player prop projections for esports and sports, published with an edge and graded in public." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
 <div class="beta" id="beta">
   <div class="wrap beta-inner">
     <span class="pill">Beta</span>
-    <span class="beta-text">LineLab is in beta. NBA and NFL for now, with more sports coming. Every pick is graded in public, wins and losses.</span>
+    <span class="beta-text">LineLab is in beta. NBA, NFL, CS2, LoL, Valorant and Call of Duty, with more coming. Every pick is graded in public, wins and losses.</span>
     <button class="icon-btn" aria-label="Dismiss" onclick="document.getElementById('beta').remove()">✕</button>
   </div>
 </div>
@@ -53,8 +53,8 @@
   <!-- Hero -->
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1><span>NBA and NFL projections,</span> <span class="grad">graded in public.</span></h1>
-      <p class="lead">We project every NBA and NFL game's score and every key player's stats, check them against DraftKings' prices, publish the few picks with an edge (moneyline, spread, total and player props), then grade every one when the game ends. Wins and losses both stay on the record.</p>
+      <h1><span>NBA, NFL and esports projections,</span> <span class="grad">graded in public.</span></h1>
+      <p class="lead">We project every NBA and NFL game's score and every key player's stats, check them against DraftKings' prices, and rate every CS2, LoL, Valorant and Call of Duty team. We publish the few picks with an edge, then grade every one when the game ends. Wins and losses both stay on the record.</p>
       <div class="cta-row">
         <a href="#nba" class="btn primary">See tonight's picks <span aria-hidden="true">→</span></a>
         <a href="#record" class="btn ghost">Track record</a>
@@ -81,6 +81,10 @@
     <div class="sport-tabs" role="tablist" aria-label="Sport">
       <button class="sport-tab active" data-sport="nba" role="tab" aria-selected="true">🏀 NBA</button>
       <button class="sport-tab" data-sport="nfl" role="tab" aria-selected="false">🏈 NFL</button>
+      <button class="sport-tab" data-sport="cs2" role="tab" aria-selected="false">🔫 CS2</button>
+      <button class="sport-tab" data-sport="lol" role="tab" aria-selected="false">🐉 LoL</button>
+      <button class="sport-tab" data-sport="valorant" role="tab" aria-selected="false">🎯 Valorant</button>
+      <button class="sport-tab" data-sport="cod" role="tab" aria-selected="false">🎖️ CoD</button>
     </div>
     <div class="board-head">
       <div>
@@ -97,6 +101,11 @@
         </select>
       </div>
     </div>
+    <div class="es-board" id="esBoard" hidden>
+      <p class="es-note muted small" id="esNote"></p>
+      <div class="game-cards" id="esCards"></div>
+    </div>
+    <div class="sports-only">
     <div class="games-strip" id="gamesStrip"></div>
     <h3 class="sub-head">Game picks <span class="muted small">moneyline, spread and total</span></h3>
     <div class="game-cards" id="gameCards"><p class="muted small">Loading…</p></div>
@@ -113,6 +122,7 @@
         </table>
       </div>
     </div>
+    </div>
   </section>
 
   <!-- Results: predicted vs final -->
@@ -120,14 +130,14 @@
     <div class="board-head">
       <div>
         <h2>Results: predicted vs final</h2>
-        <p class="muted" id="resSub">Every game's pregame prediction next to the final score, and every pick with its result. Fills in about 2 hours after tip-off (NBA) or 3½ hours after kickoff (NFL), for the sport picked above.</p>
+        <p class="muted" id="resSub">Every game's pregame prediction next to the final score, and every pick with its result. Fills in about 2 hours after tip-off (NBA), 3½ hours after kickoff (NFL), or once an esports match ends, for the sport picked above.</p>
       </div>
       <div class="board-tools"><input type="date" id="resDate" class="input" aria-label="Results date" /></div>
     </div>
     <div class="res-summary" id="resSummary"></div>
     <div class="card table-card">
       <table class="proj-table res-table">
-        <thead><tr><th>Game</th><th class="num">Predicted</th><th class="num">Final</th><th class="num">Winner</th><th class="num">Margin miss</th><th class="num">Total miss</th><th class="num">vs spread</th><th class="num">vs total</th></tr></thead>
+        <thead id="resHead"><tr><th>Game</th><th class="num">Predicted</th><th class="num">Final</th><th class="num">Winner</th><th class="num">Margin miss</th><th class="num">Total miss</th><th class="num">vs spread</th><th class="num">vs total</th></tr></thead>
         <tbody id="resGames"><tr><td colspan="8" class="muted small">Loading…</td></tr></tbody>
       </table>
     </div>

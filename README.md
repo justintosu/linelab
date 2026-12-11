@@ -1,4 +1,4 @@
-# LineLab: NBA and NFL projections, graded in public
+# LineLab: NBA, NFL and esports projections, graded in public
 
 **Live site: https://linelab-orpin.vercel.app**
 
@@ -55,7 +55,17 @@ statistical model, a small REST API, scheduled jobs and a static front end.
    - Team model: the same offense/defense ratings, tuned for football. On weeks 10–14 it picked 64% of winners
      (Brier 0.224, against 0.251 with no team ratings).
    - Lines are pulled at 6am ET on game days (`NFL_ODDS_MARKETS`, default 4 prop types).
-7. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
+7. **Esports** (`lib/esports/`): CS2, League of Legends, Valorant and Call of Duty, from PandaScore
+   (`PANDASCORE_TOKEN`). The free plan has fixtures and map winners but no player stats, and no sportsbook
+   API covers these games, so it's team-level only: match winner, likeliest map score.
+   - Elo ratings updated after every map, with new teams starting by event tier and moving faster for their
+     first 10 maps. A best-of-N series chance comes from the per-map chance.
+   - Ratings are updated incrementally (one document per game), so a run that hits the time limit
+     continues on the next one.
+   - Chosen on Apr–Aug 2026 and tested on Sep–Dec (tier S/A/B events): CS2 Brier 0.234 and 60%+ calls won
+     68% (230); LoL 0.237 and 64% (81). Valorant (0.254) and Call of Duty (44 matches) weren't reliably
+     better than a coin flip, so they show predictions only. Picks: favourites rated 62%+ in tier S–B events.
+8. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
    The record, daily win rate and per-prop breakdown are served by `/api/record`.
 
 ## Results so far
@@ -154,7 +164,7 @@ in `./data`, and the built-in scheduler runs the daily jobs.
 
 ## Limits
 
-- NBA and NFL, regular season. More sports are planned.
+- NBA and NFL regular season, plus four esports titles (team-level only). MLB and tennis are planned.
 - The Odds API free tier (500 credits a month) covers about a week of nightly NBA pulls for 5 prop types;
   NFL game days add about 55 credits each.
 - NFL projections don't yet adjust for teammates ruled out (for example a backup quarterback starting).

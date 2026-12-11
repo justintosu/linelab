@@ -272,3 +272,10 @@ td.act-miss b { color: var(--loss); }
 .sport-tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
 .sport-tab.active { background: var(--accent, #7c5cff); color: #fff; }
 .sport-tab:hover:not(.active) { color: var(--text, #fff); }
+
+/* esports */
+.sport-tabs { flex-wrap: wrap; }
+.sports-only[hidden], .es-board[hidden] { display: none; }
+.es-note { margin: 0 0 14px; max-width: 760px; }
+.tier-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); margin-left: 4px; }
+.live-dot { color: #ff5c7a; }

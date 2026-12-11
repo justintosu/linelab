@@ -1,7 +1,10 @@
 // LineLab front end. Everything shown comes from /api/*; there is no sample data.
-const ICONS = { NBA: "🏀", NFL: "🏈" };
-let SPORT = new URLSearchParams(location.search).get("sport") === "nfl" ? "nfl" : "nba";
-const LG = () => SPORT.toUpperCase();
+const ICONS = { NBA: "🏀", NFL: "🏈", CS2: "🔫", LOL: "🐉", VALORANT: "🎯", COD: "🎖️" };
+const ESPORTS = { cs2: "CS2", lol: "LoL", valorant: "Valorant", cod: "Call of Duty" };
+const SPORTS = ["nba", "nfl", ...Object.keys(ESPORTS)];
+let SPORT = SPORTS.includes(new URLSearchParams(location.search).get("sport")) ? new URLSearchParams(location.search).get("sport") : "nba";
+const isEs = () => Object.hasOwn(ESPORTS, SPORT);
+const LG = () => ESPORTS[SPORT] || SPORT.toUpperCase();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const api = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r.json(); };
@@ -93,7 +96,46 @@ let boardData = null, picksData = [], gameFilter = null;
 const today = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
 
 const NBA_STATS = $("nbaStat").innerHTML;
+// ---------------- esports board ----------------
+const RES_HEAD_SPORTS = $("resHead").innerHTML;
+const RES_HEAD_ES = `<tr><th>Match</th><th class="num">Predicted</th><th class="num">Final</th><th class="num">Winner</th></tr>`;
+const matchTime = iso => { if (!iso) return "time TBD"; const d = new Date(iso); return `${d.toLocaleDateString([], { weekday: "short" })} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
+async function loadEsports() {
+  $("esCards").innerHTML = `<p class="muted small">Loading matches…</p>`;
+  try {
+    const [b, p] = await Promise.all([api(`/api/board?sport=${SPORT}`), api(`/api/picks?sport=${SPORT}`)]);
+    if (b.sport !== SPORT) return null;
+    picksData = p.picks;
+    $("boardTitle").textContent = `${LG()}: next 48 hours`;
+    const nPicks = p.picks.length;
+    $("nbaSub").textContent = `${b.matches.length} match${b.matches.length === 1 ? "" : "es"} · ${nPicks} pick${nPicks === 1 ? "" : "s"} · Elo team ratings from every map played this year`;
+    $("esNote").innerHTML = !b.ready ? "Ratings are still loading for this game (first run). Predictions fill in within a few minutes."
+      : b.picksEnabled ? "No sportsbook covers these matches, so picks are the model's alone: favourites it rates 62%+ in tier S, A or B events, where both teams have 8+ rated maps. In testing on Sep–Dec matches, its 60%+ calls won 64–68%."
+      : `<b>Predictions only.</b> In testing on Sep–Dec matches the model wasn't reliably better than a coin flip for ${esc(LG())}, so it posts no picks here yet.`;
+    $("esCards").innerHTML = b.matches.map(m => {
+      const [a, c] = m.teams, pr = m.pred, live = m.status === "running";
+      const row = (t, win, i) => `<span>${esc(t.acronym)} <span class="muted small">${esc(t.name)}</span></span>
+        <span class="num">${live ? (m.scores[t.id] ?? 0) : pct(win)}<small>${live ? "maps" : `rating ${pr.ratings[i]}`}</small></span>`;
+      const pick = picksData.find(x => x.gameId === m.id);
+      const picks = pick ? `<span class="gc-pick ${pick.tier}" data-i="${picksData.indexOf(pick)}">${esc(pick.player)}<b>${pct(pick.prob)}</b></span>`
+        : `<span class="gc-none">${b.picksEnabled ? `No pick: ${esc(m.skip || "match started")}.` : "Prediction only."}</span>`;
+      return `<div class="card game-card">
+        <div class="gc-head"><span>${esc(m.league)} <span class="tier-tag">${esc(m.tierLabel)}</span></span><span>${live ? '<b class="live-dot">LIVE</b>' : matchTime(m.begin)}</span></div>
+        <div class="gc-model small">${esc(m.name)} · Bo${m.bestOf || "?"}</div>
+        <div class="gc-teams">${row(a, pr.winA, 0)}${row(c, pr.winB, 1)}</div>
+        <div class="gc-model">Likeliest score <b>${esc(pr.score || "—")}</b> · each map <b>${pct(Math.max(pr.pMap, 1 - pr.pMap))}</b> for ${esc((pr.pMap >= 0.5 ? a : c).acronym)}${pr.sweep != null ? ` · no deciding map <b>${pct(pr.sweep)}</b>` : ""}</div>
+        <div class="gc-picks">${picks}</div></div>`;
+    }).join("") || `<p class="muted small">No ${esc(LG())} matches in tier S–C events in the next 48 hours.</p>`;
+    document.querySelectorAll("#esCards .gc-pick[data-i]").forEach(el => el.addEventListener("click", () => addToSlip(picksData[el.dataset.i])));
+    return { picks: nPicks, live: b.matches.some(m => m.status === "running") };
+  } catch {
+    $("esCards").innerHTML = `<p class="muted small">Couldn't load matches right now. Try refreshing in a minute.</p>`;
+    return null;
+  }
+}
+
 async function loadBoard(date) {
+  if (isEs()) return loadEsports();
   $("pickList").innerHTML = `<li class="empty muted small">Loading…</li>`;
   $("projBody").innerHTML = `<tr><td colspan="8" class="muted small">Running projections…</td></tr>`;
   try {
@@ -222,6 +264,8 @@ const etYesterday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/
 const mark = v => (v == null ? `<td class="num muted">—</td>` : `<td class="num ${v ? "ok" : "bad"}">${v ? "✓" : "✕"}</td>`);
 async function loadResults(date, auto = false) {
   let r;
+  $("resHead").innerHTML = isEs() ? RES_HEAD_ES : RES_HEAD_SPORTS;
+  if (isEs()) return loadEsResults(date, auto);
   const nflAuto = auto && SPORT === "nfl"; // NFL: let the server pick the latest game day with predictions
   try { r = await api(`/api/results?sport=${SPORT}${nflAuto ? "" : `&date=${date}`}`); if (nflAuto) $("resDate").value = r.date; } catch { $("resGames").innerHTML = `<tr><td colspan="8" class="muted small">Couldn't load results.</td></tr>`; return; }
   // On first load, show today only once something has finished; otherwise yesterday.
@@ -252,6 +296,27 @@ async function loadResults(date, auto = false) {
     done.length ? `<span class="pill-stat"><b>${w}–${done.length - w}</b> picks</span>` : "",
   ].join("");
 }
+async function loadEsResults(date, auto) {
+  let r;
+  try { r = await api(`/api/results?sport=${SPORT}${auto ? "" : `&date=${date}`}`); if (auto) $("resDate").value = r.date; } catch { $("resGames").innerHTML = `<tr><td colspan="4" class="muted small">Couldn't load results.</td></tr>`; return; }
+  if (r.sport !== SPORT) return;
+  $("resGames").innerHTML = r.games.map(g => {
+    const [a, b] = g.teams, favA = g.pred.winA >= 0.5;
+    const pr = `${esc((favA ? a : b).acronym)} ${pct(Math.max(g.pred.winA, g.pred.winB))}<br><small>likeliest ${esc(g.pred.score || "—")}</small>`;
+    if (g.status === "void") return `<tr><td>${esc(g.name)}</td><td class="num">${pr}</td><td class="num muted" colspan="2">Cancelled / forfeit</td></tr>`;
+    if (g.status !== "final") return `<tr><td>${esc(g.name)}<br><small class="muted">${esc(g.league)} · ${matchTime(g.start)}</small></td><td class="num">${pr}</td><td class="num muted" colspan="2">Not final yet</td></tr>`;
+    return `<tr><td>${esc(g.name)}<br><small class="muted">${esc(g.league)}</small></td><td class="num">${pr}</td><td class="num"><b>${esc(a.acronym)} ${g.final.scores[0]} – ${g.final.scores[1]} ${esc(b.acronym)}</b></td>${mark(g.winnerRight)}</tr>`;
+  }).join("") || `<tr><td colspan="4" class="muted small">No saved predictions for this date. Predictions are saved before each match starts.</td></tr>`;
+  $("resPicks").innerHTML = r.picks.map(p => {
+    const res = p.status === "pending" ? `<td class="num muted">pending</td>` : p.status === "win" ? `<td class="num ok">✓ win</td>` : p.status === "loss" ? `<td class="num bad">✕ loss</td>` : `<td class="num muted">${esc(p.status)}</td>`;
+    return `<tr><td>${esc(p.player)} <small class="muted">${esc(p.game)}</small></td><td>${esc(p.statLabel)}</td><td class="num">${pct(p.prob)}</td><td class="num">${esc(p.projection ?? "—")}</td><td class="num">${esc(p.final || "—")}</td>${res}</tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted small">No picks for this date.</td></tr>`;
+  const fin = r.games.filter(g => g.status === "final"), done = r.picks.filter(p => p.status === "win" || p.status === "loss"), w = done.filter(p => p.status === "win").length;
+  $("resSummary").innerHTML = [
+    fin.length ? `<span class="pill-stat"><b>${fin.filter(g => g.winnerRight).length}/${fin.length}</b> winners right</span>` : "",
+    done.length ? `<span class="pill-stat"><b>${w}–${done.length - w}</b> picks</span>` : "",
+  ].join("");
+}
 $("resDate").addEventListener("change", e => loadResults(e.target.value));
 
 // ---------------- boot ----------------
@@ -275,6 +340,9 @@ function setSport(s) {
   SPORT = s;
   document.querySelectorAll(".sport-tab").forEach(b => { const on = b.dataset.sport === s; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
   const u = new URL(location.href); if (s === "nba") u.searchParams.delete("sport"); else u.searchParams.set("sport", s); history.replaceState(null, "", u);
+  $("esBoard").hidden = !isEs();
+  document.querySelector(".sports-only").hidden = isEs();
+  ["nbaDate", "nbaSearch", "nbaStat"].forEach(id => ($(id).hidden = isEs()));
   loadBoard(s === "nba" ? today() : null);
   $("resDate").value = etToday(); loadResults(etToday(), true);
   loadRecord();
