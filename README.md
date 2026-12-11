@@ -1,61 +1,120 @@
-# LineLab — NBA player prop projections
+# LineLab: NBA player prop projections, graded in public
 
-Static site (`index.html`, `styles.css`, `app.js`) + serverless API (`api/`) + projection model (`lib/`).
+**Live site: https://linelab-orpin.vercel.app**
+
+LineLab projects every rotation player's NBA stats each night, checks those projections against sportsbook
+odds, posts the few picks where both agree, then grades every pick from the final box score. Wins and
+losses both stay on the public record.
+
+It's a full-stack project with no frameworks and no npm dependencies: plain Node.js, a hand-written
+statistical model, a small REST API, scheduled jobs and a static front end.
 
 ## How it works
-1. **Data** — `lib/espn.js` pulls scores, box scores and injury reports from ESPN's public endpoints (no key).
-2. **Model** — `lib/model.js` projects minutes × per-minute rate (recency-weighted, shrunk to season rate),
-   adjusts for opponent and home/away, then models the full outcome distribution (negative binomial) to get
-   P(over) / P(under) at a line. Picks are published at ≥ 57% (“Strong” at ≥ 63%).
-3. **Lines** — `lib/lines.js`: The Odds API (set `ODDS_API_KEY`) and/or manual lines via `POST /api/lines`.
-4. **Grading** — `lib/jobs.js` grades every pick once the game is final (win / loss / push / void if DNP).
 
-## Run locally
 ```
-npm run sync                 # pull all box scores since SEASON_START into ./data
-npm run dev                  # http://localhost:3000
-npm run lines -- add 2026-12-10 "Jalen Brunson" pts 26.5
-npm run generate             # turn today's lines into picks
-npm run grade                # grade finished games
-npm run backtest             # walk-forward accuracy check
+ ESPN box scores ──► projection model ──► chance of over/under ──┐
+   + injuries         (lib/model.js)        at each line         │
+                                                                  ├─► blend + filter ──► picks ──► graded next morning
+ The Odds API ──► DraftKings line + no-vig odds ─────────────────┘    (lib/jobs.js)       (public track record)
+                  (lib/lines.js)
 ```
+
+1. **Data** (`lib/espn.js`): pulls every box score this season, plus injury reports, from ESPN's public
+   endpoints. No API key needed.
+2. **Model** (`lib/model.js`): projects **minutes × per-minute rate**.
+   - Rates are recency-weighted and shrunk toward the player's season rate, so a hot week doesn't swing them too far.
+   - Adjustments for the opponent (how much of that stat they allow, also shrunk), home court, and back-to-backs.
+   - A **negative binomial** distribution around each projection gives P(over), P(under) and P(push) at any line,
+     for points, rebounds, assists, threes, steals + blocks, and the combos.
+3. **Lines** (`lib/lines.js`): DraftKings' player-prop lines from The Odds API, falling back to the most common
+   line across books. The bookmaker margin is removed to get the market's own chance of the over.
+4. **Pick selection** (`lib/jobs.js`):
+   - The model's chance is blended with the market's, 35% model and 65% market, because sportsbook prices
+     already include late injury and lineup news the model can't see.
+   - Picks where the market leans the other way, or disagrees with the model by more than 15 points, are skipped.
+   - The board is capped at 15 picks a night, 2 per player and 5 per prop type.
+5. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
+   The record, daily win rate and per-prop breakdown are served by `/api/record`.
+
+## Results so far
+
+Walk-forward backtest (`npm run backtest`), Nov 4 – Dec 10, 2026: every game is projected using only
+games played before it.
+
+| Measure | Model | Season average | Last-10 average |
+|---|---|---|---|
+| Mean absolute error (pts, reb, ast, PRA) | **3.64** | 3.65 | 3.68 |
+
+**Calibration**: when the model says a pick hits X% of the time, it hits about X%:
+
+| Predicted | 50–55% | 55–60% | 60–65% | 65–70% | 70–75% |
+|---|---|---|---|---|---|
+| Actual | 51.7% | 56.2% | 60.5% | 64.7% | 68.6% |
+| Picks | 14,374 | 10,306 | 4,678 | 1,816 | 808 |
+
+**What this means:** the model is well calibrated, but it is only slightly more accurate than a season
+average. The backtest has no historical sportsbook lines, so it tests against a proxy line (the season
+average rounded to .5). Hit rates of about 60% against those proxies would be much lower against real
+lines, which are sharper. That gap is why live picks lean on the market and only post when both agree.
+The live record on the site is the honest measure.
+
+## Architecture
+
+| Piece | Where |
+|---|---|
+| Front end: static HTML, CSS and JS, no framework | `index.html`, `styles.css`, `app.js`, `admin.html`, `admin.js` |
+| API: one router that sends each `/api/*` route to its handler | `api/router.js`, `api/_routes/**` |
+| Model, data sources, jobs, auth | `lib/` |
+| Storage: JSON files locally, or one Supabase (Postgres) table in production | `lib/store.js`, `supabase/schema.sql` |
+| Scheduling: Vercel cron in production, built-in scheduler on Docker | `vercel.json`, `lib/scheduler.js` |
+| CLI and backtest | `scripts/` |
+
+The admin page (`/admin`) is protected by a password. It uses an HMAC-signed, HttpOnly session cookie,
+timing-safe password comparison, and a lockout after 5 failed attempts. Scheduled-job routes require a
+`CRON_SECRET`.
 
 ## API
-| Route | What |
+
+| Route | What it returns |
 |---|---|
-| `GET /api/board?date=` | projections for every rotation player on the slate |
-| `GET /api/picks?date=` | published picks |
-| `GET /api/record` | graded record, daily win rate, by-prop breakdown |
+| `GET /api/board?date=YYYY-MM-DD` | projections for every rotation player on that date's slate |
+| `GET /api/picks?date=` | posted picks, with model, market and blended chances |
+| `GET /api/record` | graded record, daily win rate, per-prop breakdown |
 | `GET /api/games?date=` | scoreboard |
-| `GET/POST /api/lines` | read / add lines (POST needs `Authorization: Bearer $ADMIN_SECRET`) |
-| `/api/cron/daily` | sync yesterday + grade (cron, 11:00 UTC) |
-| `/api/cron/generate` | generate today's picks (cron, 18:00 UTC) |
+| `GET /api/health` | status and storage backend |
+| `/api/cron/daily`, `/api/cron/generate` | scheduled jobs: sync + grade, and make picks (need `CRON_SECRET`) |
+| `/api/admin/*` | login, lines, picks and job buttons for the admin page |
 
-## Host on a NAS (Docker) — recommended
-Works on Synology (Container Manager), QNAP (Container Station), Unraid, TrueNAS, or any box with Docker.
-The server has a built-in scheduler, so no cron setup is needed:
-06:00 ET sync + grade · 12:00 & 17:00 ET generate picks · every 30 min 7pm–2am ET grade finished games.
+## Run it locally
 
-1. Copy this folder to the NAS (e.g. `/volume1/docker/linelab`).
-2. Optional: create `.env` next to `docker-compose.yml` (see `.env.example`). Leave the Supabase vars empty —
-   on a NAS, data is saved to `./data`. Set `ADMIN_SECRET` and `CRON_SECRET` if the site is reachable from the internet.
-3. `docker compose up -d --build` (or in Synology Container Manager: Project → Create → pick the folder).
-4. Open `http://<nas-ip>:3000`. The first start syncs the season (~1 minute); watch with `docker logs -f linelab`.
+Needs Node 20 or later. There's nothing to install.
 
-Updating: copy new files over and run `docker compose up -d --build` again. Data in `./data` is kept.
+```bash
+cp .env.example .env       # set ADMIN_PASSWORD; ODDS_API_KEY is optional
+npm run sync               # pull this season's box scores into ./data (~15s)
+npm run dev                # http://localhost:3000
+npm run backtest           # walk-forward accuracy check
+```
 
-To reach it from outside your home: Tailscale (private, easiest), Cloudflare Tunnel, or your NAS's
-reverse proxy with HTTPS. Don't port-forward 3000 directly.
+Without an Odds API key you can add lines by hand on the admin page, or with
+`npm run lines -- add 2026-12-10 "Jalen Brunson" pts 26.5`, then click **Re-score picks**.
 
-## Deploy to Vercel (alternative)
-Vercel's filesystem is read-only, so production uses Supabase:
-1. Create a Supabase project, run `supabase/schema.sql` in its SQL editor.
-2. In Vercel → Project → Settings → Environment Variables, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-   `CRON_SECRET`, `ADMIN_SECRET`, optionally `ODDS_API_KEY`.
-3. `npx vercel --prod`, then seed the season once: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/sync`
-   (or run `npm run sync` locally with the Supabase env vars set).
+## Deploy
 
-## Honest limits
-Backtest (Nov 4 – Dec 8, 2026): projection error is ~3.65 vs 3.66 for a plain season average — the model is
-well calibrated but not dramatically more accurate. Hit rates against *proxy* lines (season average) are ~60%;
-real sportsbook / pick'em lines are sharper, so expect much less. For research and entertainment, not betting advice.
+**Vercel + Supabase** (how the live site runs):
+1. Create a Supabase project and run `supabase/schema.sql`.
+2. Set these Vercel environment variables: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`,
+   `CRON_SECRET`, and optionally `ODDS_API_KEY`.
+3. Run `npx vercel deploy --prod`, then log in at `/admin` and click **Sync results** to load the season.
+
+**Docker** (for a home server or NAS): `docker compose up -d --build`, then open port 3080. Data is saved
+in `./data`, and the built-in scheduler runs the daily jobs.
+
+## Limits
+
+- NBA only, regular season.
+- The Odds API free tier (500 credits a month) covers about a week of nightly pulls for 5 prop types.
+- The model doesn't know about late scratches announced after lines are pulled, minutes limits, or role
+  changes from trades. The market blend is there to cover these.
+
+For research and entertainment only. This is not betting advice.
