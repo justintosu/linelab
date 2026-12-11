@@ -39,7 +39,7 @@ async function refresh() {
     <td class="muted small">${esc(x.lineBook || x.source)}</td><td><button class="x" data-del-line="${esc(x.id)}" title="Remove line">✕</button></td></tr>`).join("")
     || `<tr><td colspan="5" class="muted small">No lines for this date yet.</td></tr>`;
   $("picksCount").textContent = `· ${p.picks.length}`;
-  $("picksBody").innerHTML = p.picks.map(x => `<tr><td>${esc(x.player)}</td><td><span class="tag-${x.side}">${x.side === "over" ? "O" : "U"}</span> ${x.line} ${esc(x.statLabel)}</td>
+  $("picksBody").innerHTML = p.picks.map(x => `<tr><td>${esc(x.player)}</td><td>${x.kind === "game" ? `${esc(x.statLabel)} · ${esc(x.game)}` : `<span class="tag-${x.side}">${x.side === "over" ? "O" : "U"}</span> ${x.line} ${esc(x.statLabel)}`}</td>
     <td class="num">${x.projection}</td><td class="num">${x.modelProb != null ? Math.round(x.modelProb * 100) + "%" : "—"}</td>
     <td class="num">${x.marketProb != null ? Math.round(x.marketProb * 100) + "%" : "—"}</td><td class="num"><b>${Math.round(x.prob * 100)}%</b></td>
     <td class="small ${x.status === "win" ? "win" : x.status === "loss" ? "err" : "muted"}">${esc(x.status)}${x.actual != null ? ` (${x.actual})` : ""}</td>

@@ -235,3 +235,20 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--line); bord
 #built .features { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 640px) { #built .features { grid-template-columns: 1fr; } }
 .result-list li.empty { display: block; border-left: 0; padding: 14px 4px; cursor: default; opacity: 1; animation: none; transform: none; color: var(--muted, #9a9cb0); }
+
+/* Game picks */
+.sub-head { font-size: 17px; margin: 26px 0 12px; display: flex; gap: 10px; align-items: baseline; }
+.game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.game-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.gc-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.gc-teams { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 15px; }
+.gc-teams .num { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.gc-teams .num small { color: var(--muted); font-weight: 400; font-size: 11.5px; margin-left: 4px; }
+.gc-model { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.gc-model b { color: var(--text, #e8e8f0); font-weight: 600; }
+.gc-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.gc-pick { border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; font-size: 13px; cursor: pointer; background: rgba(124,92,255,.08); }
+.gc-pick.strong { border-color: var(--violet-2); }
+.gc-pick b { margin-left: 6px; }
+.gc-pick .res-win, .gc-pick .res-loss { margin-left: 6px; }
+.gc-none { font-size: 12.5px; color: var(--muted); }

@@ -18,8 +18,8 @@ function renderResults(items, live) {
     li.style.animationDelay = `${i * 80}ms`;
     li.innerHTML = `
       <span class="r-ico" title="${esc(r.lg || "NBA")}">${ICONS[r.lg || "NBA"]}</span>
-      <span><div class="r-name">${esc(r.player)}</div><div class="r-prop">${esc(r.statLabel)}</div></span>
-      <span class="r-line">${sideShort(r.side)} ${r.line} → <b>${r.actual}</b></span>
+      <span><div class="r-name">${esc(r.player)}</div><div class="r-prop">${esc(r.statLabel)}${r.kind === "game" ? ` · ${esc(r.game)}` : ""}</div></span>
+      <span class="r-line">${r.kind === "game" ? esc((r.final || "").replace(r.game, "").trim()) : `${sideShort(r.side)} ${r.line} → <b>${r.actual}</b>`}</span>
       <span class="r-check" aria-label="${won ? "Win" : "Loss"}">${won ? "✓" : "✕"}</span>`;
     li.addEventListener("click", () => addToSlip(r));
     list.appendChild(li);
@@ -96,12 +96,14 @@ async function loadBoard(date) {
   try {
     const [b, p] = await Promise.all([api(`/api/board?date=${date}`), api(`/api/picks?date=${date}`)]);
     boardData = b; picksData = p.picks; gameFilter = null;
-    renderGames(); renderPicks(); renderTable();
-    $("nbaSub").textContent = `${b.players.length} rotation players across ${b.games.length} game${b.games.length === 1 ? "" : "s"} · ${p.picks.length} pick${p.picks.length === 1 ? "" : "s"}`;
+    renderGames(); renderGameCards(); renderPicks(); renderTable();
+    const nGame = p.picks.filter(x => x.kind === "game").length;
+    $("nbaSub").textContent = `${b.games.length} game${b.games.length === 1 ? "" : "s"} · ${b.players.length} rotation players · ${nGame} game pick${nGame === 1 ? "" : "s"} · ${p.picks.length - nGame} player pick${p.picks.length - nGame === 1 ? "" : "s"}`;
     return { picks: p.picks.length, live: b.games.some(g => g.state === "in") };
   } catch {
     $("pickList").innerHTML = `<li class="empty muted small">Couldn't load projections right now. Try refreshing in a minute.</li>`;
     $("projBody").innerHTML = `<tr><td colspan="7" class="muted small">No data.</td></tr>`;
+    $("gameCards").innerHTML = "";
     return null;
   }
 }
@@ -118,12 +120,42 @@ function renderGames() {
   }));
 }
 
+const pct = x => `${Math.round(x * 100)}%`;
+const signed = x => (x > 0 ? "+" : "") + x;
+function renderGameCards() {
+  const games = boardData.games;
+  if (!games.length) { $("gameCards").innerHTML = `<p class="muted small">No NBA games on this date.</p>`; return; }
+  $("gameCards").innerHTML = games.map(g => {
+    const m = g.model, l = g.line;
+    const time = g.state === "pre" ? new Date(g.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : esc(g.detail);
+    const score = (team, proj, actual) => `<span>${esc(team.abbr)} <span class="muted small">${esc(team.team || "")}</span></span>
+      <span class="num">${g.state === "pre" ? (proj ?? "—") : actual}${g.state === "pre" && proj != null ? "<small>proj</small>" : ""}</span>`;
+    const fav = m ? (m.margin >= 0 ? g.home.abbr : g.away.abbr) : "";
+    const model = m ? `Model: <b>${esc(fav)} by ${Math.abs(m.margin)}</b> · total <b>${m.total}</b> · ${esc(g.home.abbr)} wins <b>${pct(m.homeWin)}</b>` : "";
+    const market = l ? `DraftKings: ${l.spread ? `<b>${esc(g.home.abbr)} ${signed(l.spread.point)}</b>` : ""}${l.total ? ` · total <b>${l.total.point}</b>` : ""}${l.ml ? ` · ${esc(g.home.abbr)} wins <b>${pct(l.ml.prob)}</b>` : ""}` : "No sportsbook lines yet";
+    const posted = picksData.filter(p => p.kind === "game" && p.gameId === g.id);
+    const picks = posted.length ? posted.map(p => {
+      const i = picksData.indexOf(p);
+      const res = p.status === "win" || p.status === "loss" ? `<span class="res-${p.status}">${p.status === "win" ? "✓" : "✕"}</span>` : p.status === "push" ? " push" : "";
+      return `<span class="gc-pick ${p.tier}" data-i="${i}" title="Model ${pct(p.modelProb)} · market ${pct(p.marketProb)}">${esc(p.player)}<b>${pct(p.prob)}</b>${res}</span>`;
+    }).join("") : `<span class="gc-none">${l ? "No pick: the model and the market don't disagree enough." : "Picks are posted once lines are out (around 1pm ET)."}</span>`;
+    return `<div class="card game-card">
+      <div class="gc-head"><span>${esc(g.name)}</span><span>${time}</span></div>
+      <div class="gc-teams">${score(g.away, m?.awayScore, g.away.score)}${score(g.home, m?.homeScore, g.home.score)}</div>
+      <div class="gc-model">${model}<br>${market}</div>
+      <div class="gc-picks">${picks}</div></div>`;
+  }).join("");
+  document.querySelectorAll(".gc-pick[data-i]").forEach(el => el.addEventListener("click", () => addToSlip(picksData[el.dataset.i])));
+}
+
 function renderPicks() {
-  if (!picksData.length) {
+  const playerPicks = picksData.filter(p => p.kind !== "game");
+  if (!playerPicks.length) {
     $("pickList").innerHTML = `<li class="empty muted small">No picks for this date yet. Picks are posted around 1pm ET once sportsbook lines are out, and only when the model and the market agree.</li>`;
     return;
   }
-  $("pickList").innerHTML = picksData.map((p, i) => {
+  $("pickList").innerHTML = playerPicks.map(p => {
+    const i = picksData.indexOf(p);
     const res = p.status === "win" || p.status === "loss" ? `<span class="res-${p.status}">${p.status === "win" ? "✓" : "✕"} ${p.actual}</span>` : p.status === "pending" ? "" : esc(p.status);
     return `<li class="${p.tier}" data-i="${i}">
       <span class="pl-name">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></span>
@@ -211,7 +243,9 @@ function addToSlip(r) {
   slip.push(r);
   $("slipCount").textContent = slip.length;
   $("slipList").innerHTML = slip
-    .map(p => `<li><span>${esc(p.player)} · ${esc(p.statLabel)}</span><b>${p.side === "over" ? "Over" : "Under"} ${p.line}</b></li>`)
+    .map(p => p.kind === "game"
+      ? `<li><span>${esc(p.game)} · ${esc(p.statLabel)}</span><b>${esc(p.player)}</b></li>`
+      : `<li><span>${esc(p.player)} · ${esc(p.statLabel)}</span><b>${p.side === "over" ? "Over" : "Under"} ${p.line}</b></li>`)
     .join("");
   $("slip").classList.add("open");
 }

@@ -1,9 +1,10 @@
-# LineLab: NBA player prop projections, graded in public
+# LineLab: NBA projections, graded in public
 
 **Live site: https://linelab-orpin.vercel.app**
 
-LineLab projects every rotation player's NBA stats each night, checks those projections against sportsbook
-odds, posts the few picks where both agree, then grades every pick from the final box score. Wins and
+LineLab projects every NBA game's score and every rotation player's stats each night, checks those
+projections against sportsbook odds, posts the few picks with an edge (moneyline, spread, total and
+player props), then grades every pick from the final box score. Wins and
 losses both stay on the public record.
 
 It's a full-stack project with no frameworks and no npm dependencies: plain Node.js, a hand-written
@@ -26,17 +27,27 @@ statistical model, a small REST API, scheduled jobs and a static front end.
    - Adjustments for the opponent (how much of that stat they allow, also shrunk), home court, and back-to-backs.
    - A **negative binomial** distribution around each projection gives P(over), P(under) and P(push) at any line,
      for points, rebounds, assists, threes, steals + blocks, and the combos.
-3. **Lines** (`lib/lines.js`): DraftKings' player-prop lines from The Odds API, falling back to the most common
-   line across books. The bookmaker margin is removed to get the market's own chance of the over.
-4. **Pick selection** (`lib/jobs.js`):
+3. **Team model** (`lib/teams.js`): each team gets an offense and a defense rating, fit to every final score
+   this season with recent games weighted more, plus home-court advantage and a back-to-back penalty. That
+   gives a predicted score for both teams, and from it the margin, total and win chance (normal spreads of
+   14.3 and 18.6 points, measured in the backtest).
+4. **Lines** (`lib/lines.js`): DraftKings' player-prop lines from The Odds API, falling back to the most common
+   line across books, plus moneyline, spread and total for every game (one request, about 3 credits).
+   The bookmaker margin is removed to get the market's own chance of each side.
+5. **Pick selection** (`lib/jobs.js`):
    - The model's chance is blended with the market's, 35% model and 65% market, because sportsbook prices
      already include late injury and lineup news the model can't see.
    - Picks where the market leans the other way, or disagrees with the model by more than 15 points, are skipped.
    - The board is capped at 15 picks a night, 2 per player and 5 per prop type.
-5. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
+   - Game picks need the model to rate a side at least 4 points (percentage) higher than the market, without
+     disagreeing by more than 15. Moneyline picks are favourites only, and each game gets at most one
+     moneyline-or-spread pick plus one total, up to 6 a night.
+6. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
    The record, daily win rate and per-prop breakdown are served by `/api/record`.
 
 ## Results so far
+
+### Player props
 
 Walk-forward backtest (`npm run backtest`), Nov 4 – Dec 10, 2026: every game is projected using only
 games played before it.
@@ -52,10 +63,26 @@ games played before it.
 | Actual | 51.7% | 56.2% | 60.5% | 64.7% | 68.6% |
 | Picks | 14,374 | 10,306 | 4,678 | 1,816 | 808 |
 
+### Games
+
+Walk-forward backtest (`npm run backtest:games`), Nov 1 – Dec 10, 2026, 267 games:
+
+| Measure | Team model | Baseline |
+|---|---|---|
+| Margin, mean absolute error | **11.12** | 12.18 (home edge only) |
+| Total, mean absolute error | **14.76** | 15.03 (league average) |
+| Winners picked | **64.0%** | |
+
+| Favourite's predicted chance | 50–60% | 60–70% | 70–80% | 80–90% |
+|---|---|---|---|---|
+| Actually won | 57.3% | 65.3% | 71.2% | 82.4% |
+
 **What this means:** the model is well calibrated, but it is only slightly more accurate than a season
 average. The backtest has no historical sportsbook lines, so it tests against a proxy line (the season
 average rounded to .5). Hit rates of about 60% against those proxies would be much lower against real
-lines, which are sharper. That gap is why live picks lean on the market and only post when both agree.
+lines, which are sharper. That gap is why live picks lean on the market and only post when both agree. The team model calls
+winners well but is only slightly better than the league average on totals, so sportsbook lines (which
+include injuries and rest) will usually be sharper than it.
 The live record on the site is the honest measure.
 
 ## Architecture
@@ -64,7 +91,7 @@ The live record on the site is the honest measure.
 |---|---|
 | Front end: static HTML, CSS and JS, no framework | `index.html`, `styles.css`, `app.js`, `admin.html`, `admin.js` |
 | API: one router that sends each `/api/*` route to its handler | `api/router.js`, `api/_routes/**` |
-| Model, data sources, jobs, auth | `lib/` |
+| Player model, team model, data sources, jobs, auth | `lib/` |
 | Storage: JSON files locally, or one Supabase (Postgres) table in production | `lib/store.js`, `supabase/schema.sql` |
 | Scheduling: Vercel cron in production, built-in scheduler on Docker | `vercel.json`, `lib/scheduler.js` |
 | CLI and backtest | `scripts/` |
@@ -77,8 +104,8 @@ timing-safe password comparison, and a lockout after 5 failed attempts. Schedule
 
 | Route | What it returns |
 |---|---|
-| `GET /api/board?date=YYYY-MM-DD` | projections for every rotation player on that date's slate |
-| `GET /api/picks?date=` | posted picks, with model, market and blended chances |
+| `GET /api/board?date=YYYY-MM-DD` | each game's projected score and market lines, plus every rotation player's projections |
+| `GET /api/picks?date=` | posted game and player picks, with model, market and blended chances |
 | `GET /api/record` | graded record, daily win rate, per-prop breakdown |
 | `GET /api/games?date=` | scoreboard |
 | `GET /api/health` | status and storage backend |
@@ -93,7 +120,8 @@ Needs Node 20 or later. There's nothing to install.
 cp .env.example .env       # set ADMIN_PASSWORD; ODDS_API_KEY is optional
 npm run sync               # pull this season's box scores into ./data (~15s)
 npm run dev                # http://localhost:3000
-npm run backtest           # walk-forward accuracy check
+npm run backtest           # walk-forward accuracy check (player props)
+npm run backtest:games     # same for the team model
 ```
 
 Without an Odds API key you can add lines by hand on the admin page, or with

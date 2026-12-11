@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>LineLab — Player prop projections, graded in public</title>
+<title>LineLab — NBA projections, graded in public</title>
 <meta name="description" content="Player prop projections for esports and sports, published with an edge and graded in public." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -52,8 +52,8 @@
   <!-- Hero -->
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1><span>Player prop projections,</span> <span class="grad">graded in public.</span></h1>
-      <p class="lead">We project every rotation player's NBA props from box-score data, check them against DraftKings' prices, publish the few with an edge, then grade every pick when the game ends. Wins and losses both stay on the record.</p>
+      <h1><span>NBA projections,</span> <span class="grad">graded in public.</span></h1>
+      <p class="lead">We project every NBA game's score and every rotation player's stats, check them against DraftKings' prices, publish the few picks with an edge (moneyline, spread, total and player props), then grade every one when the game ends. Wins and losses both stay on the record.</p>
       <div class="cta-row">
         <a href="#nba" class="btn primary">See tonight's picks <span aria-hidden="true">→</span></a>
         <a href="#record" class="btn ghost">Track record</a>
@@ -80,7 +80,7 @@
     <div class="board-head">
       <div>
         <h2>Tonight's NBA board</h2>
-        <p class="muted" id="nbaSub">Projections for every rotation player on tonight's slate.</p>
+        <p class="muted" id="nbaSub">Game and player projections for tonight's slate.</p>
       </div>
       <div class="board-tools">
         <input type="date" id="nbaDate" class="input" aria-label="Date" />
@@ -93,9 +93,12 @@
       </div>
     </div>
     <div class="games-strip" id="gamesStrip"></div>
+    <h3 class="sub-head">Game picks <span class="muted small">moneyline, spread and total</span></h3>
+    <div class="game-cards" id="gameCards"><p class="muted small">Loading…</p></div>
+    <h3 class="sub-head">Player props</h3>
     <div class="nba-grid">
       <div class="card">
-        <div class="card-head"><span class="card-title">Picks</span><span class="muted small">Chance to hit</span></div>
+        <div class="card-head"><span class="card-title">Player picks</span><span class="muted small">Chance to hit</span></div>
         <ul class="pick-list" id="pickList"><li class="empty muted small">Loading…</li></ul>
       </div>
       <div class="card table-card">
@@ -140,7 +143,7 @@
   <!-- How a pick works -->
   <section class="wrap section reveal" id="how">
     <h2>How a pick works</h2>
-    <p class="muted">An illustration of the steps every pick goes through. The numbers are an example, not a real pick.</p>
+    <p class="muted">An illustration of the steps every player pick goes through. Game picks work the same way, using a team rating model for the score, margin and total. The numbers are an example, not a real pick.</p>
     <div class="steps">
       <div class="card pad step">
         <span class="step-n">1</span>
@@ -169,7 +172,7 @@
     <h2>How it's built</h2>
     <div class="features">
       <div class="feature card pad"><span class="f-ico">📊</span><b>Box-score data</b><p class="muted small">Every NBA box score this season, pulled from ESPN each morning, with injury reports to drop players ruled out.</p></div>
-      <div class="feature card pad"><span class="f-ico">🧮</span><b>Projection model</b><p class="muted small">Recent and season per-minute rates, opponent and home adjustments, and a negative binomial spread for each stat.</p></div>
+      <div class="feature card pad"><span class="f-ico">🧮</span><b>Projection models</b><p class="muted small">Players: recent and season per-minute rates, opponent and home adjustments, and a negative binomial spread for each stat. Teams: offense and defense ratings fit to every score this season, with home court and back-to-backs.</p></div>
       <div class="feature card pad"><span class="f-ico">⚖️</span><b>Checked against the market</b><p class="muted small">Each chance is blended with DraftKings' no-vig odds; picks the market disagrees with are skipped, and the board is capped at 15 a night.</p></div>
       <div class="feature card pad"><span class="f-ico">✅</span><b>Graded in public</b><p class="muted small">Every posted pick is graded from the final box score. Nothing is deleted after the fact.</p></div>
     </div>
