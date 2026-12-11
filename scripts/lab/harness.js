@@ -45,7 +45,8 @@ export async function runExperiment(exp, { log = () => {} } = {}) {
     live: { test: live.test, train: live.train, extra: exp.extra?.(live.rows.filter(r => r.date >= split)) },
     best: { label: best.label, cfg: best.live ? null : best.cfg, test: best.test, train: best.train, extra: exp.extra?.(best.rows.filter(r => r.date >= split)) },
     gain, pBetter, propose, candidates: runs.length - 1, seconds: Math.round((Date.now() - t0) / 1000),
-    file: exp.file, apply: propose ? exp.apply(best.cfg) : null,
+    file: exp.file, apply: propose ? exp.apply(best.cfg) : null, patch: propose ? exp.patch?.(best.cfg) ?? null : null,
+    liveCfg: exp.current,
   };
   log(`${exp.id}: live ${live.test.toFixed(4)} vs best ${best.test.toFixed(4)} (${best.label}) on ${live.nTest} test rows; ` +
     `gain ${(gain * 100).toFixed(2)}%, P(better) ${(pBetter * 100).toFixed(0)}% → ${propose ? "PROPOSE" : "keep live"} [${res.seconds}s]`);

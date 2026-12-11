@@ -8,6 +8,7 @@ const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const grid = spec => Object.entries(spec).reduce((acc, [k, vals]) => acc.flatMap(o => vals.map(v => ({ ...o, [k]: v }))), [{}]);
 const show = v => (typeof v === "number" ? String(v) : JSON.stringify(v)); // keeps Infinity readable
+const changed = (cur, cfg) => Object.fromEntries(Object.entries(cfg).filter(([k, v]) => show(cur[k]) !== show(v)));
 const changes = (cur, cfg) => Object.entries(cfg).filter(([k, v]) => show(cur[k]) !== show(v)).map(([k, v]) => `${k}: ${show(cur[k])} → ${show(v)}`).join(", ");
 
 export async function buildExperiments(LAB, today) {
@@ -21,11 +22,11 @@ export async function buildExperiments(LAB, today) {
   const exps = [];
 
   // ---------- team models (NBA, NFL): win probability ----------
-  for (const [id, col, cur, file, trainFrom, testDays, cands, minTest] of [
+  for (const [id, col, cur, file, trainFrom, testDays, cands, minTest, src, obj] of [
     ["nba-team", "games", teams.TEAM_CONFIG, "lib/teams.js TEAM_CONFIG", addDays(SEASON_START, 12), 28,
-      grid({ halfLifeDays: [20, 40, 80], shrink: [3, 6, 12], b2b: [0, 1, 2] }), 100],
+      grid({ halfLifeDays: [20, 40, 80], shrink: [3, 6, 12], b2b: [0, 1, 2] }), 100, "lib/teams.js", "TEAM_CONFIG"],
     ["nfl-team", "nfl_games", nflM.NFL_TEAM_CONFIG, "lib/nfl/model.js NFL_TEAM_CONFIG", addDays(nflStart, 21), 35,
-      grid({ halfLifeDays: [15, 30, 60, 120], shrink: [1, 3, 6] }), 40],
+      grid({ halfLifeDays: [15, 30, 60, 120], shrink: [1, 3, 6] }), 40, "lib/nfl/model.js", "NFL_TEAM_CONFIG"],
   ]) {
     const games = (await store.list(col)).filter(g => g.final && g.seasonType !== 1 && g.home.score + g.away.score > 0);
     if (games.length < 50) continue;
@@ -35,6 +36,7 @@ export async function buildExperiments(LAB, today) {
       current: cur, candidates: cands.map(c => ({ ...cur, ...c })), trainFrom, testFrom: addDays(today, -testDays), minGain: 0.005, minTest,
       describe: c => changes(cur, c) || "same as live",
       apply: c => `${file}: ${changes(cur, c)}`,
+      patch: c => ({ file: src, object: obj, set: changed(cur, c) }),
       run: cfg => {
         const rows = [];
         for (const d of dates) {
@@ -63,6 +65,7 @@ export async function buildExperiments(LAB, today) {
         current: live, candidates: grid({ rateHalfLife: [10, 20, 40], rateShrinkGames: [10, 20, 40], oppWeight: [0.5, 0.8, 1] }),
         trainFrom, testFrom: addDays(today, -28), minGain: 0.005, minTest: 1000,
         describe: c => changes(live, c) || "same as live", apply: c => `lib/model.js CONFIG: ${changes(live, c)}`,
+        patch: c => ({ file: "lib/model.js", object: "CONFIG", set: changed(live, c) }),
         run: cfg => {
           Object.assign(nbaM.CONFIG, cfg); nbaM.clearCache();
           const out = [];
@@ -93,6 +96,7 @@ export async function buildExperiments(LAB, today) {
         current: live, candidates: grid({ oppWeight: [0, 0.25, 0.5, 0.75, 1], oppShrinkGames: [3, 6, 12], halfLife: [Infinity, 8] }),
         trainFrom, testFrom: addDays(today, -35), minGain: 0.005, minTest: 300,
         describe: c => changes(live, c) || "same as live", apply: c => `lib/nfl/model.js CONFIG: ${changes(live, c)}`,
+        patch: c => ({ file: "lib/nfl/model.js", object: "CONFIG", set: changed(live, c) }),
         run: cfg => {
           Object.assign(nflM.CONFIG, cfg); nflM.clearCache();
           const out = [];
@@ -129,6 +133,7 @@ export async function buildExperiments(LAB, today) {
       metric: "log loss of the series-win chance", file: "lib/esports/model.js GAME_ELO",
       current: cur, candidates: cands, trainFrom: "2026-04-01", testFrom: addDays(today, -42), minGain: 0.005, minTest: g === "cod" ? 30 : 80,
       describe: label, apply: c => `lib/esports/model.js GAME_ELO.${g} = ${JSON.stringify(c)}  (${label(c)})`,
+      patch: c => ({ file: "lib/esports/model.js", object: "GAME_ELO", entry: g, value: c }),
       run: cfg => {
         const S = { teams: {}, maps: [] }, R = { get: id => S.teams[id] }, out = [];
         for (const m of ms) {

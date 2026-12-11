@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LineLab Lab</title>
+<style>
+  :root { --bg: #0d0d14; --card: #15151f; --line: #262636; --text: #e8e8f0; --muted: #8b8ba3; --violet: #7c5cff; --ok: #3ddc97; --bad: #ff5c7a; --warn: #f5c46b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; } h1 b { color: var(--violet); }
+  h2 { font-size: 15px; margin: 30px 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; border: 1px solid var(--line); background: #1d1d2a; color: var(--text); border-radius: 9px; padding: 7px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--violet); } button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--violet); border-color: var(--violet); color: #fff; font-weight: 600; }
+  button.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--line); }
+  .pill.ok { color: var(--ok); border-color: #1f5a45; } .pill.warn { color: var(--warn); border-color: #5a4a1f; } .pill.bad { color: var(--bad); border-color: #5a1f2c; }
+  .proposals { display: grid; gap: 14px; }
+  .prop h3 { margin: 0 0 6px; font-size: 16px; }
+  .prop code { background: #0f0f18; border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; font-size: 12.5px; word-break: break-word; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { background: #101019; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat b { display: block; font-size: 17px; } .stat .up { color: var(--ok); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .model h4 { margin: 0 0 2px; font-size: 14px; } .model .num { font-variant-numeric: tabular-nums; }
+  svg.spark { width: 100%; height: 46px; display: block; margin: 8px 0 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; } td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .job { margin-top: 14px; } .job ol { margin: 8px 0 0; padding-left: 20px; max-height: 260px; overflow: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); padding: 18px; text-align: center; }
+  .banner { border-left: 3px solid var(--warn); padding: 8px 12px; background: #1a1712; border-radius: 6px; margin-bottom: 16px; color: var(--warn); font-size: 13px; }
+  a { color: var(--violet); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Line<b>Lab</b> Lab</h1><div class="muted small" id="sub">Loading…</div></div>
+    <div class="row"><a href="/report" target="_blank" class="small">Full report</a><button id="runBtn">Run now</button></div>
+  </header>
+  <div id="mode"></div>
+  <div class="card job" id="job" hidden></div>
+
+  <h2>Waiting for your decision</h2>
+  <div class="proposals" id="proposals"></div>
+
+  <h2>Models: accuracy on recent games, night by night</h2>
+  <div class="grid" id="models"></div>
+  <p class="muted small">Each line is the live model's score on its recent test window (lower is better). ★ marks nights a change was proposed. The lab picks settings on older games only, then checks them on recent games; a change is proposed only if it's at least 0.5% better and holds up in 95% of resamples.</p>
+
+  <h2>Live site record</h2>
+  <div class="card"><table id="record"></table></div>
+
+  <h2>Decisions</h2>
+  <div class="card"><table id="decisions"></table></div>
+</div>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const pct = x => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
+const f4 = x => (x == null || !isFinite(x) ? "—" : Number(x).toFixed(4));
+const when = iso => iso ? new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
+let S = null, timer = null;
+
+async function post(action, body = {}) {
+  const r = await fetch(`/api/${action}`, { method: "POST", headers: { "content-type": "application/json", "x-lab-token": TOKEN }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) alert(j.error || "Something went wrong"); return j;
+}
+function spark(vals, stars) {
+  const v = vals.filter(x => x != null && isFinite(x));
+  if (v.length < 2) return `<div class="muted small" style="height:46px;display:flex;align-items:center">Chart appears after two nights.</div>`;
+  const lo = Math.min(...v), hi = Math.max(...v), W = 240, H = 46, pad = 4, span = hi - lo || 1;
+  const pts = vals.map((x, i) => x == null ? null : [pad + i * (W - 2 * pad) / (vals.length - 1), H - pad - (x - lo) / span * (H - 2 * pad)]);
+  const d = pts.filter(Boolean).map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+  const st = pts.map((p, i) => p && stars[i] ? `<text x="${p[0]}" y="${p[1] - 3}" font-size="10" fill="#f5c46b" text-anchor="middle">★</text>` : "").join("");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#7c5cff" stroke-width="2" vector-effect="non-scaling-stroke"/>${st}</svg>`;
+}
+
+function render() {
+  const busy = S.job?.status === "running";
+  $("sub").textContent = S.latest ? `Last run ${when(S.latest.at)} · ${S.latest.seconds}s · runs nightly at 3:00 am · data in ${S.lab}` : `No run yet. Click Run now, or wait for 3:00 am. Data goes to ${S.lab}`;
+  $("mode").innerHTML = S.deploy ? "" : `<div class="banner">Test mode: Approve edits and commits locally but doesn't deploy or push (LAB_DEPLOY=0).</div>`;
+  $("runBtn").disabled = busy;
+
+  // job
+  if (S.job) {
+    const cls = S.job.status === "done" ? "ok" : S.job.status === "failed" ? "bad" : "warn";
+    $("job").hidden = false;
+    $("job").innerHTML = `<div class="row"><b>${esc(S.job.title)}</b><span class="pill ${cls}">${S.job.status}</span><span class="muted small">started ${when(S.job.startedAt)}</span></div>
+      <ol>${S.job.steps.map(s => `<li>${esc(s.msg)}</li>`).join("")}</ol>`;
+    const ol = $("job").querySelector("ol"); ol.scrollTop = ol.scrollHeight;
+  } else $("job").hidden = true;
+
+  // proposals
+  $("proposals").innerHTML = S.pending.length ? S.pending.map(r => {
+    const w = r.live.extra?.winners, bw = r.best.extra?.winners;
+    return `<div class="card prop">
+      <h3>${esc(r.title)}</h3>
+      <div><code>${esc(r.apply)}</code></div>
+      <div class="stats">
+        <div class="stat"><span class="muted small">${esc(r.metric)}</span><b>${f4(r.live.test)} → <span class="up">${f4(r.best.test)}</span></b></div>
+        ${w != null ? `<div class="stat"><span class="muted small">Winners right</span><b>${pct(w)} → <span class="up">${pct(bw)}</span></b></div>` : ""}
+        ${r.live.extra?.marginMiss != null ? `<div class="stat"><span class="muted small">Average margin miss</span><b>${r.live.extra.marginMiss.toFixed(2)} → <span class="up">${r.best.extra.marginMiss.toFixed(2)}</span></b></div>` : ""}
+        <div class="stat"><span class="muted small">Improvement · confidence</span><b>${(r.gain * 100).toFixed(1)}% · ${(r.pBetter * 100).toFixed(0)}%</b></div>
+        <div class="stat"><span class="muted small">Tested on</span><b>${r.nTest} predictions</b><span class="muted small">since ${esc(r.testFrom)}</span></div>
+      </div>
+      <div class="row"><button class="primary" data-act="approve" data-id="${esc(r.id)}" data-key="${esc(r.key)}" ${busy ? "disabled" : ""}>Approve${S.deploy ? " and deploy" : ""}</button>
+        <button class="danger" data-act="reject" data-id="${esc(r.id)}" data-key="${esc(r.key)}" ${busy ? "disabled" : ""}>Reject</button>
+        <span class="muted small">Approve edits ${esc(r.patch?.file)}, re-checks it, ${S.deploy ? "deploys and commits" : "and commits locally"}. If any step fails, the file is restored.</span></div>
+    </div>`;
+  }).join("") : `<div class="card empty">Nothing to decide. ${S.latest ? "No change beat the live models on recent games last run." : ""}</div>`;
+
+  // models
+  const hist = S.history;
+  $("models").innerHTML = S.results.map(r => {
+    const series = hist.map(h => h.results.find(x => x.id === r.id));
+    const verdict = r.error ? `<span class="pill bad">failed</span>` : r.propose ? `<span class="pill warn">proposal</span>` : `<span class="pill ok">live is best</span>`;
+    return `<div class="card model"><div class="row" style="justify-content:space-between"><h4>${esc(r.title)}</h4>${verdict}</div>
+      ${spark(series.map(x => x?.live ?? null), series.map(x => x?.propose))}
+      <div class="small muted">${r.error ? esc(r.error) : `Live <span class="num">${f4(r.live.test)}</span>${r.live.extra?.winners != null ? ` · winners ${pct(r.live.extra.winners)}` : ""} · ${r.nTest} recent predictions`}</div>
+      ${r.error ? "" : `<div class="small muted">Best tried: ${esc(r.best.label)}${r.best.cfg ? ` (${(r.gain * 100).toFixed(1)}%)` : ""}</div>`}</div>`;
+  }).join("") || `<div class="card empty">No results yet.</div>`;
+
+  // record
+  const sc = S.latest?.scorecard || [];
+  $("record").innerHTML = `<tr><th>Sport</th><th class="num">Graded picks</th><th class="num">Win rate</th><th class="num">Pending</th><th>Latest results day</th><th class="num">Winners right</th></tr>` +
+    (sc.map(s => s.error ? `<tr><td>${esc(s.sport)}</td><td colspan="5" class="muted">couldn't load</td></tr>` :
+      `<tr><td>${esc(s.sport.toUpperCase())}</td><td class="num">${s.wins}–${s.losses}</td><td class="num">${s.winRate == null ? "—" : s.winRate + "%"}</td><td class="num">${s.pending}</td><td>${esc(s.lastDate)}</td><td class="num">${esc(s.lastWinners)}${s.backtest ? " <span class='muted'>(backtest)</span>" : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No run yet.</td></tr>`);
+
+  // decisions
+  $("decisions").innerHTML = S.decisions.length ? `<tr><th>When</th><th>Model</th><th>Change</th><th>Decision</th></tr>` + S.decisions.map(d =>
+    `<tr><td class="muted">${when(d.at)}</td><td>${esc(d.title)}</td><td class="small"><code>${esc(d.change)}</code></td><td><span class="pill ${d.decision === "approved" ? "ok" : "bad"}">${esc(d.decision)}</span>${d.decision === "approved" && !d.deployed ? ' <span class="muted small">not deployed</span>' : ""}</td></tr>`).join("")
+    : `<tr><td class="muted">No decisions yet.</td></tr>`;
+}
+
+async function load() {
+  S = await (await fetch("/api/state")).json();
+  render();
+  clearTimeout(timer); timer = setTimeout(load, S.job?.status === "running" ? 2000 : 30000);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (b) {
+    const r = S.pending.find(p => p.id === b.dataset.id);
+    if (b.dataset.act === "approve" && !confirm(`Apply "${r.apply}"${S.deploy ? ", deploy it to the live site and push to GitHub" : " and commit it locally"}?`)) return;
+    if (b.dataset.act === "reject" && !confirm("Reject this proposal? The lab won't show this exact change again.")) return;
+    await post(b.dataset.act, { id: b.dataset.id, key: b.dataset.key }); load();
+  }
+});
+$("runBtn").addEventListener("click", async () => { await post("run"); load(); });
+load();
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@
     "backtest": "node scripts/backtest.js",
     "backtest:games": "node scripts/backtest-games.js",
     "lab": "node scripts/lab/nightly.js",
-    "lab:install": "bash scripts/lab/install.sh"
+    "lab:install": "bash scripts/lab/install.sh",
+    "lab:dashboard": "node scripts/lab/dashboard.js"
   }
 }

@@ -5,12 +5,20 @@ import path from "node:path";
 const pct = x => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
 const num = x => (x == null || !Number.isFinite(x) ? "—" : x.toFixed(4));
 
+// JSON can't hold Infinity (a setting value), so it's written as the string "Infinity" and read back.
+export const toJSON = o => JSON.stringify(o, (k, v) => (v === Infinity ? "Infinity" : v === -Infinity ? "-Infinity" : v), 1);
+export const fromJSON = s => JSON.parse(s, (k, v) => (v === "Infinity" ? Infinity : v === "-Infinity" ? -Infinity : v));
+
 export function writeReport({ LAB, today, scorecard, results, collected, seconds, log }) {
   const proposals = results.filter(r => r.propose);
+  fs.mkdirSync(path.join(LAB, "results"), { recursive: true });
+  const doc = toJSON({ date: today, at: new Date().toISOString(), seconds, scorecard, results, log });
+  fs.writeFileSync(path.join(LAB, "results", `${today}.json`), doc);
+  fs.writeFileSync(path.join(LAB, "results", "latest.json"), doc);
   const histFile = path.join(LAB, "history.jsonl");
-  fs.appendFileSync(histFile, JSON.stringify({ date: today, at: new Date().toISOString(),
+  if (!process.env.LAB_NO_HISTORY) fs.appendFileSync(histFile, JSON.stringify({ date: today, at: new Date().toISOString(),
     results: results.map(r => ({ id: r.id, live: r.live?.test, best: r.best?.test, gain: r.gain, p: r.pBetter, propose: r.propose, liveWinners: r.live?.extra?.winners })) }) + "\n");
-  const history = fs.readFileSync(histFile, "utf8").trim().split("\n").map(l => JSON.parse(l)).slice(-14);
+  const history = (fs.existsSync(histFile) ? fs.readFileSync(histFile, "utf8") : "").trim().split("\n").map(l => JSON.parse(l)).slice(-14);
 
   const md = [];
   md.push(`# LineLab lab report — ${today}`, "");

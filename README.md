@@ -176,9 +176,15 @@ in `./data`, and the built-in scheduler runs the daily jobs.
 
 ```bash
 npm run lab                 # run once now (about 3 minutes once data is downloaded)
-npm run lab:install         # run every night at 3:00 am (macOS LaunchAgent)
+npm run lab:install         # nightly run at 3:00 am + always-on dashboard + "LineLab Lab" app
 bash scripts/lab/install.sh --uninstall
 ```
+
+**Dashboard** (`http://localhost:4321`, this Mac only): each model's accuracy night by night, the live record,
+and every pending proposal with **Approve** / **Reject**. Approve edits the setting in the code, re-runs the
+experiment to prove the code now loads exactly what was tested, deploys to Vercel, commits and pushes. If any
+step fails, the file is restored. Reject is remembered, so the same change isn't proposed again.
+`LAB_DEPLOY=0` makes Approve commit locally without deploying (for testing).
 
 It uses its own local copy of the data, never the production database, and never spends Odds API credits.
 To try a new idea, add an experiment (or candidates) in `scripts/lab/experiments.js`.
