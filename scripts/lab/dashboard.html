@@ -54,6 +54,9 @@
   <div class="grid" id="models"></div>
   <p class="muted small">Each line is the live model's score on its recent test window (lower is better). ★ marks nights a change was proposed. The lab picks settings on older games only, then checks them on recent games; a change is proposed only if it's at least 0.5% better and holds up in 95% of resamples.</p>
 
+  <h2>Game-day injury watcher</h2>
+  <div class="card"><div class="muted small" id="watchSub"></div><table id="watch"></table></div>
+
   <h2>Live site record</h2>
   <div class="card"><table id="record"></table></div>
 
@@ -133,6 +136,11 @@ function render() {
   $("record").innerHTML = `<tr><th>Sport</th><th class="num">Graded picks</th><th class="num">Win rate</th><th class="num">Pending</th><th>Latest results day</th><th class="num">Winners right</th></tr>` +
     (sc.map(s => s.error ? `<tr><td>${esc(s.sport)}</td><td colspan="5" class="muted">couldn't load</td></tr>` :
       `<tr><td>${esc(s.sport.toUpperCase())}</td><td class="num">${s.wins}–${s.losses}</td><td class="num">${s.winRate == null ? "—" : s.winRate + "%"}</td><td class="num">${s.pending}</td><td>${esc(s.lastDate)}</td><td class="num">${esc(s.lastWinners)}${s.backtest ? " <span class='muted'>(backtest)</span>" : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No run yet.</td></tr>`);
+
+  // injury watcher
+  const W = S.watch || {};
+  $("watchSub").textContent = W.last ? `Last check ${when(W.last.at)}: ${W.last.ok ? (W.last.results || []).map(r => r.skipped ? `${r.sport.toUpperCase()} ${r.skipped}` : r.error ? `${r.sport.toUpperCase()} failed` : `${r.sport.toUpperCase()} ${r.games} games, ${r.ruledOut} ruled out`).join(" · ") : "failed: " + W.last.error}. Checks every 10 minutes from 11am ET.` : "No checks yet. The watcher starts after install (every 10 minutes from 11am ET).";
+  $("watch").innerHTML = (W.events || []).length ? `<tr><th>When</th><th>What happened</th></tr>` + W.events.map(e => `<tr><td class="muted">${when(e.at)}</td><td class="small">${e.ok ? (e.log || []).filter(l => /pulled |changed/.test(l)).map(esc).join("<br>") : `<span class="pill bad">failed</span> ${esc(e.error)}`}</td></tr>`).join("") : "";
 
   // decisions
   $("decisions").innerHTML = S.decisions.length ? `<tr><th>When</th><th>Model</th><th>Change</th><th>Decision</th></tr>` + S.decisions.map(d =>

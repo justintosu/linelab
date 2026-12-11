@@ -214,6 +214,8 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--line); bord
 .pick-list { list-style: none; max-height: 560px; overflow: auto; }
 .pick-list li { padding: 12px 18px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
 .pick-list li.empty { display: block; line-height: 1.6; }
+.pick-list li.pulled { opacity: .62; cursor: default; }
+.pick-list li.pulled .pulled-note { color: var(--warn, #f5c46b); grid-column: 1 / -1; }
 .pick-list .pl-name { font-weight: 600; font-size: 14.5px; }
 .pick-list .pl-sub { color: var(--muted); font-size: 12.5px; }
 .pick-list .pl-prob { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }

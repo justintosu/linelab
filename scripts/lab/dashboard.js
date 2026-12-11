@@ -37,6 +37,7 @@ function state() {
     deploy: DEPLOY, lab: LAB, latest: latest && { date: latest.date, at: latest.at, seconds: latest.seconds, scorecard: latest.scorecard },
     results, pending: results.filter(r => r.propose && !decided.has(r.key)),
     history: readJSONL(path.join(LAB, "history.jsonl")).slice(-60), decisions: decisions.slice(-30).reverse(), job,
+    watch: (() => { const w = readJSONL(path.join(LAB, "watch.jsonl")); return { last: w.at(-1) || null, events: w.filter(x => !x.ok || x.log?.some(l => /pulled |changed/.test(l))).slice(-25).reverse() }; })(),
   };
 }
 

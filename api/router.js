@@ -12,6 +12,7 @@ const ROUTES = {
   "cron/generate": () => import("./_routes/cron/generate.js"),
   "cron/grade": () => import("./_routes/cron/grade.js"),
   "cron/sync": () => import("./_routes/cron/sync.js"),
+  "cron/watch": () => import("./_routes/cron/watch.js"),
   "games": () => import("./_routes/games.js"),
   "health": () => import("./_routes/health.js"),
   "lines": () => import("./_routes/lines.js"),

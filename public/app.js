@@ -211,6 +211,11 @@ function renderPicks() {
   }
   $("pickList").innerHTML = playerPicks.map(p => {
     const i = picksData.indexOf(p);
+    if (p.status === "pulled") return `<li class="pulled" title="${esc(p.pulledReason || "")}">
+      <span class="pl-name">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></span>
+      <span class="pl-prob">—</span>
+      <span class="pl-sub"><s>${p.side.toUpperCase()} ${p.line} ${esc(p.statLabel)}</s></span>
+      <span class="pl-sub pulled-note">Pulled: ${esc(p.pulledReason || "ruled out")}</span></li>`;
     const res = p.status === "win" || p.status === "loss" ? `<span class="res-${p.status}">${p.status === "win" ? "✓" : "✕"} ${p.actual}</span>` : p.status === "pending" ? "" : esc(p.status);
     return `<li class="${p.tier}" data-i="${i}">
       <span class="pl-name">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></span>

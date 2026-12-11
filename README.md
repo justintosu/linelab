@@ -186,6 +186,14 @@ experiment to prove the code now loads exactly what was tested, deploys to Verce
 step fails, the file is restored. Reject is remembered, so the same change isn't proposed again.
 `LAB_DEPLOY=0` makes Approve commit locally without deploying (for testing).
 
+**Game-day injury watcher** (installed by the same command): every 10 minutes from 11am ET, the Mac asks the
+site (`POST /api/cron/watch`, `Authorization: Bearer $WATCH_SECRET`) to read ESPN's injury report for games that
+haven't started. A pick on a player ruled out is pulled: it stays on the page struck through with the reason and
+is never graded. When the report changes, the slate is re-scored with the saved lines, so teammates pick up the
+missing minutes. It never buys new odds and never changes model settings. NBA pulls only "Out"; NFL also pulls
+doubtful, IR and suspended. Questionable and day-to-day players are left alone. Each pull shows a Mac
+notification and appears on the lab dashboard.
+
 It uses its own local copy of the data, never the production database, and never spends Odds API credits.
 To try a new idea, add an experiment (or candidates) in `scripts/lab/experiments.js`.
 
