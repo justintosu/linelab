@@ -1,8 +1,8 @@
-# LineLab: NBA projections, graded in public
+# LineLab: NBA and NFL projections, graded in public
 
 **Live site: https://linelab-orpin.vercel.app**
 
-LineLab projects every NBA game's score and every rotation player's stats each night, checks those
+LineLab projects every NBA and NFL game's score and every key player's stats, checks those
 projections against sportsbook odds, posts the few picks with an edge (moneyline, spread, total and
 player props), then grades every pick from the final box score. Wins and
 losses both stay on the public record.
@@ -27,6 +27,10 @@ statistical model, a small REST API, scheduled jobs and a static front end.
    - Adjustments for the opponent (how much of that stat they allow, also shrunk), home court, and back-to-backs.
    - A **negative binomial** distribution around each projection gives P(over), P(under) and P(push) at any line,
      for points, rebounds, assists, threes, steals + blocks, and the combos.
+   - When rotation teammates are ruled out, the remaining players get 20% of their minutes (in proportion to
+     their own), and stats scale with it. Chosen on Nov 18–30, checked on Dec 1–10: minutes error down about 2%.
+   - Where a sportsbook line exists, the **shown projection** is 35% model and 65% the line's implied average.
+     On Dec 10's saved pregame lines that cut the average miss from 3.26 to 3.17.
 3. **Team model** (`lib/teams.js`): each team gets an offense and a defense rating, fit to every final score
    this season with recent games weighted more, plus home-court advantage and a back-to-back penalty. That
    gives a predicted score for both teams, and from it the margin, total and win chance (normal spreads of
@@ -42,7 +46,16 @@ statistical model, a small REST API, scheduled jobs and a static front end.
    - Game picks need the model to rate a side at least 4 points (percentage) higher than the market, without
      disagreeing by more than 15. Moneyline picks are favourites only, and each game gets at most one
      moneyline-or-spread pick plus one total, up to 6 a night.
-6. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
+6. **NFL** (`lib/nfl/`): the same approach for football.
+   - Props: pass yards, pass TDs, completions, rush yards, receptions, receiving yards, rush + receiving yards.
+     Each is the player's average in games where he had that role (passer, runner, target), adjusted for
+     the opponent at half strength, with a normal curve for yards and a negative binomial for counts.
+   - Settings were chosen on weeks 4–9 of 2026 and checked on weeks 10–14. Projections are about as accurate
+     as a season average (NFL stats are noisy); the tuned spreads improved Brier from 0.2483 to 0.2459.
+   - Team model: the same offense/defense ratings, tuned for football. On weeks 10–14 it picked 64% of winners
+     (Brier 0.224, against 0.251 with no team ratings).
+   - Lines are pulled at 6am ET on game days (`NFL_ODDS_MARKETS`, default 4 prop types).
+7. **Grading**: each pick is graded win, loss or push from the final box score, or void if the player didn't play.
    The record, daily win rate and per-prop breakdown are served by `/api/record`.
 
 ## Results so far
@@ -104,9 +117,10 @@ timing-safe password comparison, and a lockout after 5 failed attempts. Schedule
 
 | Route | What it returns |
 |---|---|
-| `GET /api/board?date=YYYY-MM-DD` | each game's projected score and market lines, plus every rotation player's projections |
+| `GET /api/board?sport=nba\|nfl&date=YYYY-MM-DD` | each game's projected score and market lines, plus every rotation player's projections |
 | `GET /api/picks?date=` | posted game and player picks, with model, market and blended chances |
-| `GET /api/record` | graded record, daily win rate, per-prop breakdown |
+| `GET /api/record?sport=` | graded record, daily win rate, per-prop breakdown |
+| `GET /api/results?sport=&date=` | each game's saved pregame prediction next to the final score, and every pick's result |
 | `GET /api/games?date=` | scoreboard |
 | `GET /api/health` | status and storage backend |
 | `/api/cron/daily`, `/api/cron/generate` | scheduled jobs: sync + grade, and make picks (need `CRON_SECRET`) |
@@ -140,8 +154,10 @@ in `./data`, and the built-in scheduler runs the daily jobs.
 
 ## Limits
 
-- NBA only, regular season.
-- The Odds API free tier (500 credits a month) covers about a week of nightly pulls for 5 prop types.
+- NBA and NFL, regular season. More sports are planned.
+- The Odds API free tier (500 credits a month) covers about a week of nightly NBA pulls for 5 prop types;
+  NFL game days add about 55 credits each.
+- NFL projections don't yet adjust for teammates ruled out (for example a backup quarterback starting).
 - The model doesn't know about late scratches announced after lines are pulled, minutes limits, or role
   changes from trades. The market blend is there to cover these.
 

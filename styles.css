@@ -266,3 +266,9 @@ td.act-hit b { color: var(--win); }
 td.act-miss b { color: var(--loss); }
 .act-up { color: var(--win); margin-left: 3px; font-size: 10px; }
 .act-down { color: var(--loss); margin-left: 3px; font-size: 10px; }
+
+/* Sport switcher */
+.sport-tabs { display: inline-flex; gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); margin-bottom: 16px; }
+.sport-tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+.sport-tab.active { background: var(--accent, #7c5cff); color: #fff; }
+.sport-tab:hover:not(.active) { color: var(--text, #fff); }

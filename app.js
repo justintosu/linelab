@@ -1,5 +1,7 @@
 // LineLab front end. Everything shown comes from /api/*; there is no sample data.
-const ICONS = { NBA: "🏀" };
+const ICONS = { NBA: "🏀", NFL: "🏈" };
+let SPORT = new URLSearchParams(location.search).get("sport") === "nfl" ? "nfl" : "nba";
+const LG = () => SPORT.toUpperCase();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const api = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r.json(); };
@@ -73,14 +75,14 @@ function renderRecord(rec) {
   drawChart(rec.daily.map(d => ({ d: fmtDay(d.date), w: d.w, l: d.l, rate: d.rate })));
   $("winRate").textContent = rec.winRate.toFixed(1);
   $("winPct").hidden = false;
-  $("recordText").innerHTML = `of <b class="text">${total.toLocaleString()}</b> graded NBA picks have won since ${fmtDay(rec.daily[0].date)}. Pick'em break-even is about 54–58%, depending on the entry.`;
+  $("recordText").innerHTML = `of <b class="text">${total.toLocaleString()}</b> graded ${LG()} picks have won since ${fmtDay(rec.daily[0].date)}. Pick'em break-even is about 54–58%, depending on the entry.`;
   if (rec.marketAgreement) {
     $("marketPct").textContent = `${rec.marketAgreement.pct}%`;
     $("marketText").textContent = `of ${rec.marketAgreement.n.toLocaleString()} picks — the sportsbooks' no-vig odds favoured our side at our line.`;
   }
   const best = Object.entries(rec.byStat).filter(([, v]) => v.w + v.l >= 10).sort((a, b) => b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l))[0];
   if (best) {
-    $("bestProp").textContent = `NBA ${best[0]}`;
+    $("bestProp").textContent = `${LG()} ${best[0]}`;
     $("bestPropText").innerHTML = `<b class="win">${best[1].w}–${best[1].l}</b> (${Math.round(100 * best[1].w / (best[1].w + best[1].l))}%)`;
   }
   $("recordNote").textContent = `Live record · ${rec.pending} pick${rec.pending === 1 ? "" : "s"} waiting to be graded.`;
@@ -90,15 +92,26 @@ function renderRecord(rec) {
 let boardData = null, picksData = [], gameFilter = null;
 const today = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
 
+const NBA_STATS = $("nbaStat").innerHTML;
 async function loadBoard(date) {
   $("pickList").innerHTML = `<li class="empty muted small">Loading…</li>`;
   $("projBody").innerHTML = `<tr><td colspan="8" class="muted small">Running projections…</td></tr>`;
   try {
-    const [b, p] = await Promise.all([api(`/api/board?date=${date}`), api(`/api/picks?date=${date}`)]);
+    // NFL with no date: the server picks the next game day.
+    const b = await api(`/api/board?sport=${SPORT}${date ? `&date=${date}` : ""}`);
+    const p = await api(`/api/picks?sport=${SPORT}&date=${b.date}`);
+    if (b.sport !== SPORT) return null; // switched sport while loading
     boardData = b; picksData = p.picks; gameFilter = null;
+    $("nbaDate").value = b.date;
+    const statSel = $("nbaStat"), keep = statSel.value;
+    statSel.innerHTML = SPORT === "nba" ? NBA_STATS : b.stats.map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join("");
+    statSel.value = [...statSel.options].some(o => o.value === keep) ? keep : statSel.options[0].value;
+    $("minHead").textContent = SPORT === "nba" ? "Min" : "GP";
+    const wk = b.games.find(g => g.week)?.week;
+    $("boardTitle").textContent = SPORT === "nba" ? (b.date === today() ? "Tonight's NBA board" : `NBA board · ${fmtDay(b.date)}`) : `NFL board · ${wk ? `Week ${wk}, ` : ""}${fmtDay(b.date)}`;
     renderGames(); renderGameCards(); renderPicks(); renderTable();
     const nGame = p.picks.filter(x => x.kind === "game").length;
-    $("nbaSub").textContent = `${b.games.length} game${b.games.length === 1 ? "" : "s"} · ${b.players.length} rotation players · ${nGame} game pick${nGame === 1 ? "" : "s"} · ${p.picks.length - nGame} player pick${p.picks.length - nGame === 1 ? "" : "s"}`;
+    $("nbaSub").textContent = `${b.games.length} game${b.games.length === 1 ? "" : "s"} · ${b.players.length} ${SPORT === "nba" ? "rotation players" : "key players"} · ${nGame} game pick${nGame === 1 ? "" : "s"} · ${p.picks.length - nGame} player pick${p.picks.length - nGame === 1 ? "" : "s"}`;
     return { picks: p.picks.length, live: b.games.some(g => g.state === "in") };
   } catch {
     $("pickList").innerHTML = `<li class="empty muted small">Couldn't load projections right now. Try refreshing in a minute.</li>`;
@@ -113,7 +126,7 @@ function renderGames() {
     const st = g.state === "pre" ? new Date(g.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
       : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr} · ${g.detail}`;
     return `<button class="game-pill ${gameFilter === g.id ? "active" : ""}" data-id="${g.id}">${esc(g.name)}<span class="st ${g.state}">${esc(st)}</span></button>`;
-  }).join("") || `<span class="muted small">No NBA games on this date.</span>`;
+  }).join("") || `<span class="muted small">No ${LG()} games on this date.${SPORT === "nfl" ? " NFL games are mostly on Thursday, Sunday and Monday." : ""}</span>`;
   document.querySelectorAll(".game-pill").forEach(b => b.addEventListener("click", () => {
     gameFilter = gameFilter === b.dataset.id ? null : b.dataset.id;
     renderGames(); renderTable();
@@ -124,7 +137,7 @@ const pct = x => `${Math.round(x * 100)}%`;
 const signed = x => (x > 0 ? "+" : "") + x;
 function renderGameCards() {
   const games = boardData.games;
-  if (!games.length) { $("gameCards").innerHTML = `<p class="muted small">No NBA games on this date.</p>`; return; }
+  if (!games.length) { $("gameCards").innerHTML = `<p class="muted small">No ${LG()} games on this date.</p>`; return; }
   $("gameCards").innerHTML = games.map(g => {
     const m = g.model, l = g.line;
     const time = g.state === "pre" ? new Date(g.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : esc(g.detail);
@@ -138,7 +151,7 @@ function renderGameCards() {
       const i = picksData.indexOf(p);
       const res = p.status === "win" || p.status === "loss" ? `<span class="res-${p.status}">${p.status === "win" ? "✓" : "✕"}</span>` : p.status === "push" ? " push" : "";
       return `<span class="gc-pick ${p.tier}" data-i="${i}" title="Model ${pct(p.modelProb)} · market ${pct(p.marketProb)}">${esc(p.player)}<b>${pct(p.prob)}</b>${res}</span>`;
-    }).join("") : `<span class="gc-none">${l ? "No pick: the model and the market don't disagree enough." : "Picks are posted once lines are out (around 1pm ET)."}</span>`;
+    }).join("") : `<span class="gc-none">${l ? "No pick: the model and the market don't disagree enough." : `Picks are posted once lines are out (around ${SPORT === "nfl" ? "6am ET on game days" : "1pm ET"}).`}</span>`;
     return `<div class="card game-card">
       <div class="gc-head"><span>${esc(g.name)}</span><span>${time}</span></div>
       <div class="gc-teams">${score(g.away, m?.awayScore, g.away.score)}${score(g.home, m?.homeScore, g.home.score)}</div>
@@ -151,7 +164,7 @@ function renderGameCards() {
 function renderPicks() {
   const playerPicks = picksData.filter(p => p.kind !== "game");
   if (!playerPicks.length) {
-    $("pickList").innerHTML = `<li class="empty muted small">No picks for this date yet. Picks are posted around 1pm ET once sportsbook lines are out, and only when the model and the market agree.</li>`;
+    $("pickList").innerHTML = `<li class="empty muted small">No picks for this date yet. Picks are posted ${SPORT === "nfl" ? "around 6am ET on game days" : "around 1pm ET"} once sportsbook lines are out, and only when the model and the market agree.</li>`;
     return;
   }
   $("pickList").innerHTML = playerPicks.map(p => {
@@ -184,14 +197,15 @@ function renderTable() {
   const rows = boardData.players
     .filter(p => !gameFilter || p.gameId === gameFilter)
     .filter(p => !q || p.player.toLowerCase().includes(q) || p.team.toLowerCase().includes(q) || p.opp.toLowerCase().includes(q))
+    .filter(p => p.props[stat])
     .sort((a, b) => b.props[stat].projection - a.props[stat].projection);
   const pick = s => s.line == null ? `<span class="muted">—</span>`
     : s.tier === "pass" ? `<span class="muted">pass</span>` : `<span class="tag-${s.side}">${s.side === "over" ? "O" : "U"}</span> ${Math.round(s.prob * 100)}%`;
-  const l5 = p => p.last5.map(g => stat === "pts" || stat === "reb" || stat === "ast" || stat === "fg3m" ? g[stat] : "").filter(v => v !== "").join(" · ");
+  const l5 = p => p.last5.map(g => g[stat] ?? "").filter(v => v !== "").join(" · ");
   $("projBody").innerHTML = rows.map(p => {
     const s = p.props[stat];
     return `<tr><td class="pname">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></td>
-      <td class="muted">${p.home ? "vs" : "@"} ${esc(p.opp)}</td><td class="num">${p.minutes}</td>
+      <td class="muted">${p.home ? "vs" : "@"} ${esc(p.opp)}</td><td class="num">${p.minutes ?? p.games ?? "—"}</td>
       <td class="num" title="${s.modelProjection != null && s.modelProjection !== s.projection ? `Box-score model ${s.modelProjection}, blended with the sportsbook line` : "Box-score model"}"><b>${s.projection}</b></td>${actualCell(p, s)}<td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
       <td class="num l5">${l5(p) || "—"}</td></tr>`;
   }).join("") || `<tr><td colspan="8" class="muted small">No players match.</td></tr>`;
@@ -208,9 +222,10 @@ const etYesterday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/
 const mark = v => (v == null ? `<td class="num muted">—</td>` : `<td class="num ${v ? "ok" : "bad"}">${v ? "✓" : "✕"}</td>`);
 async function loadResults(date, auto = false) {
   let r;
-  try { r = await api(`/api/results?date=${date}`); } catch { $("resGames").innerHTML = `<tr><td colspan="8" class="muted small">Couldn't load results.</td></tr>`; return; }
+  const nflAuto = auto && SPORT === "nfl"; // NFL: let the server pick the latest game day with predictions
+  try { r = await api(`/api/results?sport=${SPORT}${nflAuto ? "" : `&date=${date}`}`); if (nflAuto) $("resDate").value = r.date; } catch { $("resGames").innerHTML = `<tr><td colspan="8" class="muted small">Couldn't load results.</td></tr>`; return; }
   // On first load, show today only once something has finished; otherwise yesterday.
-  if (auto && !r.games.some(g => g.status === "final") && !r.picks.some(p => p.status !== "pending")) {
+  if (auto && !nflAuto && !r.games.some(g => g.status === "final") && !r.picks.some(p => p.status !== "pending")) {
     const y = etYesterday(); $("resDate").value = y; return loadResults(y);
   }
   $("resGames").innerHTML = r.games.map(g => {
@@ -242,16 +257,30 @@ $("resDate").addEventListener("change", e => loadResults(e.target.value));
 // ---------------- boot ----------------
 // The chart, results and record keep their "nothing graded yet" text until real graded picks exist.
 document.querySelector(".chart-wrap").hidden = true;
-$("resDate").value = etToday();
-loadResults(etToday(), true);
-(async () => {
-  const [, rec] = await Promise.all([loadBoard(today()), api("/api/record").catch(() => null)]);
-  if (rec && rec.wins + rec.losses > 0) {
-    document.querySelector(".chart-wrap").hidden = false;
-    renderResults(rec.latest.slice(0, 7).map(p => ({ ...p, lg: "NBA" })), true);
+// Record section: remember the empty-state text so switching to a sport with no graded picks resets it.
+const RECORD_IDS = ["winRate", "recordText", "marketPct", "marketText", "bestProp", "bestPropText", "recordNote", "resultList", "last36"];
+const RECORD_EMPTY = Object.fromEntries(RECORD_IDS.filter(id => $(id)).map(id => [id, $(id).innerHTML]));
+async function loadRecord() {
+  const rec = await api(`/api/record?sport=${SPORT}`).catch(() => null);
+  if (!rec || rec.sport !== SPORT) return;
+  for (const [id, html] of Object.entries(RECORD_EMPTY)) $(id).innerHTML = html;
+  $("winPct").hidden = true;
+  document.querySelector(".chart-wrap").hidden = !(rec.wins + rec.losses > 0);
+  if (rec.wins + rec.losses > 0) {
+    renderResults(rec.latest.slice(0, 7).map(p => ({ ...p, lg: LG() })), true);
     renderRecord(rec);
   }
-})();
+}
+function setSport(s) {
+  SPORT = s;
+  document.querySelectorAll(".sport-tab").forEach(b => { const on = b.dataset.sport === s; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+  const u = new URL(location.href); if (s === "nba") u.searchParams.delete("sport"); else u.searchParams.set("sport", s); history.replaceState(null, "", u);
+  loadBoard(s === "nba" ? today() : null);
+  $("resDate").value = etToday(); loadResults(etToday(), true);
+  loadRecord();
+}
+document.querySelectorAll(".sport-tab").forEach(b => b.addEventListener("click", () => b.dataset.sport !== SPORT && setSport(b.dataset.sport)));
+setSport(SPORT);
 
 // ---------------- animations ----------------
 function countUp(el, target, dec = 1, dur = 1200) {

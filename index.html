@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>LineLab — NBA projections, graded in public</title>
+<title>LineLab — NBA and NFL projections, graded in public</title>
 <meta name="description" content="Player prop projections for esports and sports, published with an edge and graded in public." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
 <div class="beta" id="beta">
   <div class="wrap beta-inner">
     <span class="pill">Beta</span>
-    <span class="beta-text">LineLab is in beta. NBA only for now — every pick is graded in public, wins and losses.</span>
+    <span class="beta-text">LineLab is in beta. NBA and NFL for now, with more sports coming. Every pick is graded in public, wins and losses.</span>
     <button class="icon-btn" aria-label="Dismiss" onclick="document.getElementById('beta').remove()">✕</button>
   </div>
 </div>
@@ -53,8 +53,8 @@
   <!-- Hero -->
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1><span>NBA projections,</span> <span class="grad">graded in public.</span></h1>
-      <p class="lead">We project every NBA game's score and every rotation player's stats, check them against DraftKings' prices, publish the few picks with an edge (moneyline, spread, total and player props), then grade every one when the game ends. Wins and losses both stay on the record.</p>
+      <h1><span>NBA and NFL projections,</span> <span class="grad">graded in public.</span></h1>
+      <p class="lead">We project every NBA and NFL game's score and every key player's stats, check them against DraftKings' prices, publish the few picks with an edge (moneyline, spread, total and player props), then grade every one when the game ends. Wins and losses both stay on the record.</p>
       <div class="cta-row">
         <a href="#nba" class="btn primary">See tonight's picks <span aria-hidden="true">→</span></a>
         <a href="#record" class="btn ghost">Track record</a>
@@ -76,11 +76,15 @@
   </section>
 
 
-  <!-- NBA board -->
+  <!-- Board (NBA / NFL) -->
   <section class="wrap section reveal" id="nba">
+    <div class="sport-tabs" role="tablist" aria-label="Sport">
+      <button class="sport-tab active" data-sport="nba" role="tab" aria-selected="true">🏀 NBA</button>
+      <button class="sport-tab" data-sport="nfl" role="tab" aria-selected="false">🏈 NFL</button>
+    </div>
     <div class="board-head">
       <div>
-        <h2>Tonight's NBA board</h2>
+        <h2 id="boardTitle">Tonight's NBA board</h2>
         <p class="muted" id="nbaSub">Game and player projections for tonight's slate.</p>
       </div>
       <div class="board-tools">
@@ -104,7 +108,7 @@
       </div>
       <div class="card table-card">
         <table class="proj-table">
-          <thead><tr><th>Player</th><th>Game</th><th class="num">Min</th><th class="num">Proj</th><th class="num">Actual</th><th class="num">Line</th><th class="num">Pick</th><th class="num">Last 5</th></tr></thead>
+          <thead><tr><th>Player</th><th>Game</th><th class="num" id="minHead">Min</th><th class="num">Proj</th><th class="num">Actual</th><th class="num">Line</th><th class="num">Pick</th><th class="num">Last 5</th></tr></thead>
           <tbody id="projBody"><tr><td colspan="8" class="muted small">Loading…</td></tr></tbody>
         </table>
       </div>
@@ -116,7 +120,7 @@
     <div class="board-head">
       <div>
         <h2>Results: predicted vs final</h2>
-        <p class="muted" id="resSub">Every game's pregame prediction next to the final score, and every pick with its result. Fills in about 2 hours after tip-off.</p>
+        <p class="muted" id="resSub">Every game's pregame prediction next to the final score, and every pick with its result. Fills in about 2 hours after tip-off (NBA) or 3½ hours after kickoff (NFL), for the sport picked above.</p>
       </div>
       <div class="board-tools"><input type="date" id="resDate" class="input" aria-label="Results date" /></div>
     </div>
