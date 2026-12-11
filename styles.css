@@ -260,3 +260,9 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--line); bord
 .res-table td.ok { color: var(--win); }
 .res-table td.bad { color: var(--loss); }
 .res-table td small { color: var(--muted); }
+
+/* Actual vs projection on the board */
+td.act-hit b { color: var(--win); }
+td.act-miss b { color: var(--loss); }
+.act-up { color: var(--win); margin-left: 3px; font-size: 10px; }
+.act-down { color: var(--loss); margin-left: 3px; font-size: 10px; }

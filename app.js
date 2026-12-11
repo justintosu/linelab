@@ -92,7 +92,7 @@ const today = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10)
 
 async function loadBoard(date) {
   $("pickList").innerHTML = `<li class="empty muted small">Loading…</li>`;
-  $("projBody").innerHTML = `<tr><td colspan="7" class="muted small">Running projections…</td></tr>`;
+  $("projBody").innerHTML = `<tr><td colspan="8" class="muted small">Running projections…</td></tr>`;
   try {
     const [b, p] = await Promise.all([api(`/api/board?date=${date}`), api(`/api/picks?date=${date}`)]);
     boardData = b; picksData = p.picks; gameFilter = null;
@@ -102,7 +102,7 @@ async function loadBoard(date) {
     return { picks: p.picks.length, live: b.games.some(g => g.state === "in") };
   } catch {
     $("pickList").innerHTML = `<li class="empty muted small">Couldn't load projections right now. Try refreshing in a minute.</li>`;
-    $("projBody").innerHTML = `<tr><td colspan="7" class="muted small">No data.</td></tr>`;
+    $("projBody").innerHTML = `<tr><td colspan="8" class="muted small">No data.</td></tr>`;
     $("gameCards").innerHTML = "";
     return null;
   }
@@ -129,7 +129,7 @@ function renderGameCards() {
     const m = g.model, l = g.line;
     const time = g.state === "pre" ? new Date(g.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : esc(g.detail);
     const score = (team, proj, actual) => `<span>${esc(team.abbr)} <span class="muted small">${esc(team.team || "")}</span></span>
-      <span class="num">${g.state === "pre" ? (proj ?? "—") : actual}${g.state === "pre" && proj != null ? "<small>proj</small>" : ""}</span>`;
+      <span class="num">${g.state === "pre" ? (proj ?? "—") : actual}${proj != null ? `<small>${g.state === "pre" ? "proj" : `proj ${proj}`}</small>` : ""}</span>`;
     const fav = m ? (m.margin >= 0 ? g.home.abbr : g.away.abbr) : "";
     const model = m ? `Model: <b>${esc(fav)} by ${Math.abs(m.margin)}</b> · total <b>${m.total}</b> · ${esc(g.home.abbr)} wins <b>${pct(m.homeWin)}</b>` : "";
     const market = l ? `DraftKings: ${l.spread ? `<b>${esc(g.home.abbr)} ${signed(l.spread.point)}</b>` : ""}${l.total ? ` · total <b>${l.total.point}</b>` : ""}${l.ml ? ` · ${esc(g.home.abbr)} wins <b>${pct(l.ml.prob)}</b>` : ""}` : "No sportsbook lines yet";
@@ -166,6 +166,18 @@ function renderPicks() {
   document.querySelectorAll(".pick-list li[data-i]").forEach(li => li.addEventListener("click", () => addToSlip(picksData[li.dataset.i])));
 }
 
+// Actual stat next to the projection once the game has started. Green/red when there was a pick and it hit/missed;
+// otherwise an arrow says whether he beat the projection.
+function actualCell(p, s) {
+  if (!p.actual) return `<td class="num muted">—</td>`;
+  if (p.actual.dnp) return `<td class="num muted">DNP</td>`;
+  const v = s.actual ?? 0, live = p.actual.live ? `<small class="muted"> live</small>` : "";
+  let cls = "";
+  if (!p.actual.live && s.line != null && s.side && s.tier !== "pass" && v !== s.line) cls = (s.side === "over") === (v > s.line) ? "act-hit" : "act-miss";
+  const arrow = p.actual.live ? "" : v > s.projection ? `<small class="act-up">▲</small>` : v < s.projection ? `<small class="act-down">▼</small>` : "";
+  return `<td class="num ${cls}"><b>${v}</b>${arrow}${live}</td>`;
+}
+
 function renderTable() {
   if (!boardData) return;
   const stat = $("nbaStat").value, q = $("nbaSearch").value.trim().toLowerCase();
@@ -180,9 +192,9 @@ function renderTable() {
     const s = p.props[stat];
     return `<tr><td class="pname">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></td>
       <td class="muted">${p.home ? "vs" : "@"} ${esc(p.opp)}</td><td class="num">${p.minutes}</td>
-      <td class="num"><b>${s.projection}</b></td><td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
+      <td class="num"><b>${s.projection}</b></td>${actualCell(p, s)}<td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
       <td class="num l5">${l5(p) || "—"}</td></tr>`;
-  }).join("") || `<tr><td colspan="7" class="muted small">No players match.</td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="muted small">No players match.</td></tr>`;
 }
 
 $("nbaStat").addEventListener("change", renderTable);
