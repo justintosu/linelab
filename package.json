@@ -1,0 +1,15 @@
+{
+  "name": "linelab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node server.js",
+    "sync": "node scripts/cli.js sync",
+    "generate": "node scripts/cli.js generate",
+    "grade": "node scripts/cli.js grade",
+    "lines": "node scripts/cli.js lines",
+    "backtest": "node scripts/backtest.js"
+  }
+}

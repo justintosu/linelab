@@ -1,0 +1,9 @@
+!.env.example
+.env
+.env*
+.vercel
+Dockerfile
+README.md
+data/
+docker-compose.yml
+scripts/

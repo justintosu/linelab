@@ -1,0 +1,221 @@
+// LineLab front end. Everything shown comes from /api/*; there is no sample data.
+const ICONS = { NBA: "🏀" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const api = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r.json(); };
+const sideShort = s => (s === "over" || s === "O" ? "O" : "U");
+
+// ---------------- latest results card ----------------
+function renderResults(items, live) {
+  const list = $("resultList");
+  list.innerHTML = "";
+  let w = 0, l = 0;
+  items.forEach((r, i) => {
+    const won = r.status ? r.status === "win" : (r.side === "over" ? r.actual > r.line : r.actual < r.line);
+    won ? w++ : l++;
+    const li = document.createElement("li");
+    li.className = won ? "" : "loss";
+    li.style.animationDelay = `${i * 80}ms`;
+    li.innerHTML = `
+      <span class="r-ico" title="${esc(r.lg || "NBA")}">${ICONS[r.lg || "NBA"]}</span>
+      <span><div class="r-name">${esc(r.player)}</div><div class="r-prop">${esc(r.statLabel)}</div></span>
+      <span class="r-line">${sideShort(r.side)} ${r.line} → <b>${r.actual}</b></span>
+      <span class="r-check" aria-label="${won ? "Win" : "Loss"}">${won ? "✓" : "✕"}</span>`;
+    li.addEventListener("click", () => addToSlip(r));
+    list.appendChild(li);
+  });
+  $("last36").textContent = `${w}–${l}`;
+}
+
+// ---------------- win-rate chart ----------------
+const svg = $("chart");
+const W = 600, H = 220, P = { l: 34, r: 8, t: 10, b: 24 };
+let pts = [], lineP;
+function drawChart(points) {
+  pts = points;
+  const rates = pts.map(p => p.rate);
+  const yMin = Math.min(45, Math.floor(Math.min(...rates) / 5) * 5), yMax = Math.max(65, Math.ceil(Math.max(...rates) / 5) * 5);
+  const x = i => P.l + (pts.length > 1 ? i / (pts.length - 1) : 0.5) * (W - P.l - P.r);
+  const y = v => P.t + (1 - (v - yMin) / (yMax - yMin)) * (H - P.t - P.b);
+  let s = `<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c5cff" stop-opacity=".35"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></linearGradient></defs>`;
+  s += `<rect x="${P.l}" y="${y(58)}" width="${W - P.l - P.r}" height="${y(54) - y(58)}" fill="rgba(74,222,128,.07)"/>`;
+  for (let v = yMin; v <= yMax; v += 5) {
+    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#262838" stroke-dasharray="3 4"/>`;
+    s += `<text x="${P.l - 6}" y="${y(v) + 4}" fill="#6d6e83" font-size="10" text-anchor="end">${v}%</text>`;
+  }
+  const ticks = [...new Set([0, Math.round((pts.length - 1) / 4), Math.round((pts.length - 1) / 2), Math.round(3 * (pts.length - 1) / 4), pts.length - 1])];
+  ticks.forEach(i => { s += `<text x="${x(i)}" y="${H - 6}" fill="#6d6e83" font-size="10" text-anchor="middle">${pts[i].d}</text>`; });
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.rate).toFixed(1)}`).join(" ");
+  s += `<path d="${path} L${x(pts.length - 1)},${H - P.b} L${x(0)},${H - P.b} Z" fill="url(#area)"/>`;
+  s += `<path id="lineP" d="${path}" fill="none" stroke="#a98bff" stroke-width="2.2" stroke-linejoin="round"/>`;
+  s += `<circle id="dot" r="4.5" fill="#fff" stroke="#7c5cff" stroke-width="2" opacity="0"/>`;
+  s += `<rect id="hit" x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  lineP = $("lineP");
+  const tip = $("chartTip"), dot = $("dot");
+  $("hit").addEventListener("mousemove", e => {
+    const rect = svg.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round(((px - P.l) / (W - P.l - P.r)) * (pts.length - 1))));
+    const p = pts[i];
+    dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(p.rate)); dot.setAttribute("opacity", 1);
+    tip.innerHTML = `<b>${p.d}</b> · ${p.w}–${p.l} · ${p.rate.toFixed(1)}% to date`;
+    tip.style.left = `${(x(i) / W) * rect.width}px`;
+    tip.style.top = `${(y(p.rate) / H) * rect.height + 30}px`;
+    tip.style.opacity = 1;
+  });
+  $("hit").addEventListener("mouseleave", () => { tip.style.opacity = 0; dot.setAttribute("opacity", 0); });
+}
+const fmtDay = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function renderRecord(rec) {
+  const total = rec.wins + rec.losses;
+  drawChart(rec.daily.map(d => ({ d: fmtDay(d.date), w: d.w, l: d.l, rate: d.rate })));
+  $("winRate").textContent = rec.winRate.toFixed(1);
+  $("winPct").hidden = false;
+  $("recordText").innerHTML = `of <b class="text">${total.toLocaleString()}</b> graded NBA picks have won since ${fmtDay(rec.daily[0].date)}. Pick'em break-even is about 54–58%, depending on the entry.`;
+  if (rec.marketAgreement) {
+    $("marketPct").textContent = `${rec.marketAgreement.pct}%`;
+    $("marketText").textContent = `of ${rec.marketAgreement.n.toLocaleString()} picks — the sportsbooks' no-vig odds favoured our side at our line.`;
+  }
+  const best = Object.entries(rec.byStat).filter(([, v]) => v.w + v.l >= 10).sort((a, b) => b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l))[0];
+  if (best) {
+    $("bestProp").textContent = `NBA ${best[0]}`;
+    $("bestPropText").innerHTML = `<b class="win">${best[1].w}–${best[1].l}</b> (${Math.round(100 * best[1].w / (best[1].w + best[1].l))}%)`;
+  }
+  $("recordNote").textContent = `Live record · ${rec.pending} pick${rec.pending === 1 ? "" : "s"} waiting to be graded.`;
+}
+
+// ---------------- NBA board ----------------
+let boardData = null, picksData = [], gameFilter = null;
+const today = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+
+async function loadBoard(date) {
+  $("pickList").innerHTML = `<li class="empty muted small">Loading…</li>`;
+  $("projBody").innerHTML = `<tr><td colspan="7" class="muted small">Running projections…</td></tr>`;
+  try {
+    const [b, p] = await Promise.all([api(`/api/board?date=${date}`), api(`/api/picks?date=${date}`)]);
+    boardData = b; picksData = p.picks; gameFilter = null;
+    renderGames(); renderPicks(); renderTable();
+    $("nbaSub").textContent = `${b.players.length} rotation players across ${b.games.length} game${b.games.length === 1 ? "" : "s"} · ${p.picks.length} pick${p.picks.length === 1 ? "" : "s"}`;
+    return { picks: p.picks.length, live: b.games.some(g => g.state === "in") };
+  } catch {
+    $("pickList").innerHTML = `<li class="empty muted small">Couldn't load projections right now. Try refreshing in a minute.</li>`;
+    $("projBody").innerHTML = `<tr><td colspan="7" class="muted small">No data.</td></tr>`;
+    return null;
+  }
+}
+
+function renderGames() {
+  $("gamesStrip").innerHTML = boardData.games.map(g => {
+    const st = g.state === "pre" ? new Date(g.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr} · ${g.detail}`;
+    return `<button class="game-pill ${gameFilter === g.id ? "active" : ""}" data-id="${g.id}">${esc(g.name)}<span class="st ${g.state}">${esc(st)}</span></button>`;
+  }).join("") || `<span class="muted small">No NBA games on this date.</span>`;
+  document.querySelectorAll(".game-pill").forEach(b => b.addEventListener("click", () => {
+    gameFilter = gameFilter === b.dataset.id ? null : b.dataset.id;
+    renderGames(); renderTable();
+  }));
+}
+
+function renderPicks() {
+  if (!picksData.length) {
+    $("pickList").innerHTML = `<li class="empty muted small">No picks for this date yet. Picks are posted around 1pm ET once sportsbook lines are out, and only when the model and the market agree.</li>`;
+    return;
+  }
+  $("pickList").innerHTML = picksData.map((p, i) => {
+    const res = p.status === "win" || p.status === "loss" ? `<span class="res-${p.status}">${p.status === "win" ? "✓" : "✕"} ${p.actual}</span>` : p.status === "pending" ? "" : esc(p.status);
+    return `<li class="${p.tier}" data-i="${i}">
+      <span class="pl-name">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></span>
+      <span class="pl-prob">${Math.round(p.prob * 100)}%</span>
+      <span class="pl-sub"><span class="tag-${p.side}">${p.side.toUpperCase()}</span> ${p.line} ${esc(p.statLabel)} · proj ${p.projection}</span>
+      <span class="pl-sub">${p.tier === "strong" ? "Strong" : ""} ${res}</span></li>`;
+  }).join("");
+  document.querySelectorAll(".pick-list li[data-i]").forEach(li => li.addEventListener("click", () => addToSlip(picksData[li.dataset.i])));
+}
+
+function renderTable() {
+  if (!boardData) return;
+  const stat = $("nbaStat").value, q = $("nbaSearch").value.trim().toLowerCase();
+  const rows = boardData.players
+    .filter(p => !gameFilter || p.gameId === gameFilter)
+    .filter(p => !q || p.player.toLowerCase().includes(q) || p.team.toLowerCase().includes(q) || p.opp.toLowerCase().includes(q))
+    .sort((a, b) => b.props[stat].projection - a.props[stat].projection);
+  const pick = s => s.line == null ? `<span class="muted">—</span>`
+    : s.tier === "pass" ? `<span class="muted">pass</span>` : `<span class="tag-${s.side}">${s.side === "over" ? "O" : "U"}</span> ${Math.round(s.prob * 100)}%`;
+  const l5 = p => p.last5.map(g => stat === "pts" || stat === "reb" || stat === "ast" || stat === "fg3m" ? g[stat] : "").filter(v => v !== "").join(" · ");
+  $("projBody").innerHTML = rows.map(p => {
+    const s = p.props[stat];
+    return `<tr><td class="pname">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></td>
+      <td class="muted">${p.home ? "vs" : "@"} ${esc(p.opp)}</td><td class="num">${p.minutes}</td>
+      <td class="num"><b>${s.projection}</b></td><td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
+      <td class="num l5">${l5(p) || "—"}</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="muted small">No players match.</td></tr>`;
+}
+
+$("nbaStat").addEventListener("change", renderTable);
+$("nbaSearch").addEventListener("input", renderTable);
+$("nbaDate").value = today();
+$("nbaDate").addEventListener("change", e => loadBoard(e.target.value));
+
+// ---------------- boot ----------------
+// The chart, results and record keep their "nothing graded yet" text until real graded picks exist.
+document.querySelector(".chart-wrap").hidden = true;
+(async () => {
+  const [, rec] = await Promise.all([loadBoard(today()), api("/api/record").catch(() => null)]);
+  if (rec && rec.wins + rec.losses > 0) {
+    document.querySelector(".chart-wrap").hidden = false;
+    renderResults(rec.latest.slice(0, 7).map(p => ({ ...p, lg: "NBA" })), true);
+    renderRecord(rec);
+  }
+})();
+
+// ---------------- animations ----------------
+function countUp(el, target, dec = 1, dur = 1200) {
+  const t0 = performance.now();
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = (target * e).toFixed(dec);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function animateRecord() {
+  if (!lineP) return;
+  const len = lineP.getTotalLength();
+  lineP.style.strokeDasharray = len; lineP.style.strokeDashoffset = len;
+  lineP.getBoundingClientRect();
+  lineP.style.transition = "stroke-dashoffset 1.6s ease";
+  lineP.style.strokeDashoffset = 0;
+  const rate = parseFloat($("winRate").textContent);
+  if (!isNaN(rate)) countUp($("winRate"), rate);
+}
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    en.target.classList.add("in");
+    if (en.target.id === "record") animateRecord();
+    io.unobserve(en.target);
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+setTimeout(() => document.querySelectorAll(".reveal:not(.in)").forEach(el => {
+  if (el.getBoundingClientRect().top < innerHeight) el.classList.add("in");
+}), 1500);
+
+// ---------------- pick slip ----------------
+const slip = [];
+function toggleSlip() { $("slip").classList.toggle("open"); }
+function addToSlip(r) {
+  if (slip.includes(r)) return;
+  slip.push(r);
+  $("slipCount").textContent = slip.length;
+  $("slipList").innerHTML = slip
+    .map(p => `<li><span>${esc(p.player)} · ${esc(p.statLabel)}</span><b>${p.side === "over" ? "Over" : "Under"} ${p.line}</b></li>`)
+    .join("");
+  $("slip").classList.add("open");
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("nbaSearch").focus(); }
+});

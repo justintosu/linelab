@@ -1,0 +1,13 @@
+services:
+  linelab:
+    build: .
+    container_name: linelab
+    restart: unless-stopped
+    user: "0:0"              # avoids permission problems writing ./data on NAS shares
+    ports:
+      - "3080:3000"          # change the left number to use a different port on the NAS
+    volumes:
+      - ./data:/app/data     # box scores, lines and picks live here — back this folder up
+    env_file:
+      - path: .env
+        required: false
