@@ -1,4 +1,4 @@
-// Server for local dev and always-on hosting (NAS/Docker): serves the static site and routes /api/* to the same handlers Vercel runs.
+// Server for local dev and always-on hosting (NAS/Docker): serves the static site (public/) and routes /api/* to the same handlers Vercel runs.
 // Loads .env if present.  Run: npm run dev  →  http://localhost:3000
 import http from "node:http";
 import router from "./api/router.js";
@@ -24,7 +24,7 @@ http.createServer(async (req, res) => {
   const p = url.pathname === "/" ? "/index.html" : url.pathname === "/admin" ? "/admin.html" : url.pathname;
   if (!PUBLIC.has(p)) { res.statusCode = 404; return res.end("Not found"); }
   res.setHeader("Content-Type", TYPES[path.extname(p)] || "application/octet-stream");
-  res.end(await fs.readFile(path.join(process.cwd(), p)));
+  res.end(await fs.readFile(path.join(process.cwd(), "public", p)));
 }).listen(PORT, () => {
   console.log(`LineLab server → http://localhost:${PORT}`);
   if (process.env.SCHEDULER !== "off") import("./lib/scheduler.js").then(s => s.start()).catch(e => console.error(e));

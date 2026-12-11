@@ -112,7 +112,7 @@ The live record on the site is the honest measure.
 
 | Piece | Where |
 |---|---|
-| Front end: static HTML, CSS and JS, no framework | `index.html`, `styles.css`, `app.js`, `admin.html`, `admin.js` |
+| Front end: static HTML, CSS and JS, no framework (the only files served as-is) | `public/` |
 | API: one router that sends each `/api/*` route to its handler | `api/router.js`, `api/_routes/**` |
 | Player model, team model, data sources, jobs, auth | `lib/` |
 | Storage: JSON files locally, or one Supabase (Postgres) table in production | `lib/store.js`, `supabase/schema.sql` |

@@ -3,7 +3,7 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": ".",
+  "outputDirectory": "public",
   "crons": [
     {
       "path": "/api/cron/daily",

@@ -1,6 +1,6 @@
 // GET  /api/lines?date=YYYY-MM-DD
 // POST /api/lines  { "date": "2026-12-10", "lines": [{ "player": "Jalen Brunson", "stat": "pts", "line": 26.5 }] }
-//      (admin only: logged-in session or Authorization: Bearer $ADMIN_PASSWORD)
+//      (admin only: logged-in session)
 import { getLines, addManualLines } from "../../lib/lines.js";
 import { etDate } from "../../lib/jobs.js";
 import { STATS } from "../../lib/model.js";

@@ -2,7 +2,8 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/app/data TZ=America/New_York
 COPY package.json ./
-COPY server.js index.html styles.css app.js admin.html admin.js ./
+COPY server.js ./
+COPY public ./public
 COPY lib ./lib
 COPY api ./api
 COPY scripts ./scripts

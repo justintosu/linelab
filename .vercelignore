@@ -1,4 +1,5 @@
 !.env.example
+*.md
 .env
 .env*
 .vercel
@@ -6,4 +7,5 @@ Dockerfile
 README.md
 data/
 docker-compose.yml
+reports/
 scripts/
