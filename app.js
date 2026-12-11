@@ -192,7 +192,7 @@ function renderTable() {
     const s = p.props[stat];
     return `<tr><td class="pname">${esc(p.player)} <span class="muted small">${esc(p.team)}</span></td>
       <td class="muted">${p.home ? "vs" : "@"} ${esc(p.opp)}</td><td class="num">${p.minutes}</td>
-      <td class="num"><b>${s.projection}</b></td>${actualCell(p, s)}<td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
+      <td class="num" title="${s.modelProjection != null && s.modelProjection !== s.projection ? `Box-score model ${s.modelProjection}, blended with the sportsbook line` : "Box-score model"}"><b>${s.projection}</b></td>${actualCell(p, s)}<td class="num">${s.line ?? "—"}</td><td class="num">${pick(s)}</td>
       <td class="num l5">${l5(p) || "—"}</td></tr>`;
   }).join("") || `<tr><td colspan="8" class="muted small">No players match.</td></tr>`;
 }
